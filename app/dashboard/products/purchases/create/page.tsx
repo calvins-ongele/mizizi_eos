@@ -125,6 +125,8 @@ export default function CreateProductNamePage() {
       inputRef.current?.focus();
   }
   async function addRow() {
+    setSuccess("");
+    setError("");
     if (!definitionsData) return;
     const newItem: CartItem = {
       barcode: barcode || "",
@@ -134,8 +136,7 @@ export default function CreateProductNamePage() {
       available:0,
       qty: parseInt(form.productQuantity?.toString() || "0"),
       product_definition_id: form.productid || "0",
-    };
-    console.log("Adding to cart:", form);
+    }; 
     if (newItem.product_definition_id === "0" || newItem.product_definition_id === "") {
       setError("Please select a product before adding to cart.");
       return;
@@ -173,8 +174,7 @@ export default function CreateProductNamePage() {
     const payload = {
       ...form,
       cart: cart
-    }; 
-    console.log("Payload:", payload); 
+    };  
     try {
       setSaving(true);
       const res = await fetch("/api/products/purchases/create", {
@@ -205,6 +205,12 @@ export default function CreateProductNamePage() {
       );
       supplyId = '';
       nameRef.current?.focus();
+      setTimeout(()=> {
+        window.location.href=`/dashboard/products/purchases/${data.data}`;
+      }, 1500);
+    }catch(e) {
+      console.log(e);
+      setError('Something went wrong. Please try again.');
     } finally {
       setSaving(false);
     }

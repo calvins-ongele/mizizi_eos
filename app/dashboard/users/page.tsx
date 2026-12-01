@@ -32,7 +32,7 @@ export default function CustomersPage() {
 
 
     async function handleModalSave() {
-
+      mutate();
     }
   function formatDate(dateString:string) {
     const date = new Intl.DateTimeFormat('en-GB', {
@@ -132,7 +132,7 @@ export default function CustomersPage() {
                                   </div>
                                 </div>
                               </td>
-                              <td>{row.email}</td>
+                              <td>{row.email} </td>
                               <td>{row.phone}</td>
                               <td><span className="badge rounded-0 bg-primary">{row.role}</span></td>
                               <td><span className="badge rounded-0 bg-success">{row.is_active==1 ? "Active" : "Inactive"}</span></td>

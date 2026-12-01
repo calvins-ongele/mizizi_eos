@@ -17,7 +17,7 @@ export default function Home() {
         <OutsideMainPage />
       )}
       {process.env.ALONY !== "Y" && (
-        <LoginForm cname={company['name']} logo={company['logo']} />
+        <LoginForm cname={company['name']??'Company'} logo={company['logo']??''} />
       )}
         
       <JqueryMin/>

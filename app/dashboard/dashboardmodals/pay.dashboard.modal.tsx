@@ -89,8 +89,7 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
               const recheck = await fetch(`https://www.api.miziziclassifieds.com/requests/confirm-deposit`, {method:"POST", body:JSON.stringify({order_number:orderNumber})});
 
               //
-              const result = await recheck.json();
-              console.log("RESSS::::::::", result);
+              const result = await recheck.json(); 
               
               if (result.error == 'false') {
                 // payment done and confirmed
@@ -160,14 +159,15 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
     }
     const response = await fetch("/api/pos/completesale",{method:"POST", body:JSON.stringify(form)});
     const type = response.headers.get("X-Response-Type")||"";
+    
     //const type = response.headers.get("content-type") || "";
     //if (type.includes("application/pdf")) {
-    if (type === 'pdf') {  
+    if (type === 'pdf') {   
       const blob = await response.blob(); 
       const url = URL.createObjectURL(blob);
       setSuccess("Sale completed successfully."); 
       onSave(url);  
-      activeModal(); 
+      activeModal();  
       return;
     }  
     const results = await response.json();
@@ -192,7 +192,7 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
           <h2 className="vmodal-title">Add Payment Details</h2>
           <button className="vmodal-close" onClick={activeModal}>&times;</button>
         </div>
-
+ 
         <div className="vmodal-body"> 
             <nav>
             <div

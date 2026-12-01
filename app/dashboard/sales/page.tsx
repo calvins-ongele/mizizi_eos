@@ -222,7 +222,7 @@ export default function SalesPage() {
                                   <tr key={row.uuid || row.id}>
                                     
                                     <td> 
-                                      <a href={ row.status=="pending" ? `/dashboard/pos?uid=${row.uuid}` :  `/dashboard/sales/${row.receipt_no}`} className="text-primary fw-semibold">#{row.receipt_no}</a>
+                                      <a href={ row.status=="pending" ? `/dashboard/pos?uid=${row.uuid}` :  `/dashboard/sales/details?sale_id=${row.receipt_no}`} className="text-primary fw-semibold">#{row.receipt_no}</a>
                                       
                                     </td>
                                     <td>

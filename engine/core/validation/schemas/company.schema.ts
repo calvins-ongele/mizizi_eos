@@ -13,10 +13,11 @@ export const orgUpdateSchema = z.object({
   customer_name:z.string().trim().min(5),
   phone:z.string().trim().min(10), 
   email:z.email().trim(), 
-  institution_name:z.string().min(3), 
+  institution_name:z.string().min(2), 
   address:z.string().trim().min(5),
   pin: optionalField(z.string()),
   website: optionalField(
     z.url()
   ),
+  cash_refunds:z.int()
 });

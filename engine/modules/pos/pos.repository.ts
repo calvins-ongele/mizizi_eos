@@ -189,8 +189,7 @@ class PosRepository extends BaseModel<any> {
       })
     });
   
-    const result = await send.json();
-    console.log("RESULT::::::::", result);
+    const result = await send.json(); 
     
 
     if (result.error == 'true') {
@@ -222,6 +221,9 @@ class PosRepository extends BaseModel<any> {
     let receiptBody = ""; 
  
 
+    /**
+     * @todo -- SWITCH TO transactions query
+     */
     //items.forEach(async(item:any, i:number) => { 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
@@ -287,7 +289,7 @@ class PosRepository extends BaseModel<any> {
       company_address: company.address||"",
       company_pin: company.pin||"",
       company_tel:company.phone||"",
-      receipt_no:data.receipt_no,
+      receipt_no:data.receipt_no, 
       date: receiptDate(),
       customer_name: data.customer_name || 'Walk-in',
       customer_phone: data.customer_phone,
@@ -339,8 +341,7 @@ class PosRepository extends BaseModel<any> {
       LEFT JOIN sales ON sales.uuid = ${this.table}.uid 
       LEFT JOIN users ON sales.user_id = users.id
       WHERE sales.uuid = ? AND sales.status = 'paid'
-      order by pos.id desc limit 1`,[muid]);
-      console.log("CART1::::::", cart1);
+      order by pos.id desc limit 1`,[muid]); 
       cart = cart1;
     } else {
       const [cart1] = await db.query(`SELECT ${this.table}.*, sales.id as sale_id,
@@ -349,8 +350,7 @@ class PosRepository extends BaseModel<any> {
       LEFT JOIN sales ON sales.uuid = ${this.table}.uid 
       LEFT JOIN users ON sales.user_id = users.id
       WHERE sales.status = 'paid'
-      order by pos.id desc limit 1`,[]);
-      console.log("CART1 else::::::", cart1);
+      order by pos.id desc limit 1`,[]); 
       cart  = cart1;
     }
  
@@ -502,7 +502,7 @@ class PosRepository extends BaseModel<any> {
   }
 
   
-  async fetchSales(company_id?:string, page = 1, limit = 10) {
+  async fetchSales(company_id?:string, page = 1, limit = 10) { 
     
     const offset = ( (page - 1)==1?1: (page - 1) ) * limit;
 
@@ -698,6 +698,18 @@ class PosRepository extends BaseModel<any> {
       products,
       content
     }
+  }
+
+  async getSaleDetails(saleId:string|number) {
+    return await db.query(`SELECT si.*, s.subtotal as substotal, s.total as total, s.status as status,
+      s.created_at as created_at, pd.cost_price as buying_price,
+      pd.name as product_name, pd.barcode as product_barcode, pd.size as product_size
+       FROM sale_items si
+       JOIN sales s ON si.sale_id = s.id
+       LEFT JOIN product_definitions pd ON si.product_definition_id = pd.id
+
+       WHERE s.receipt_no = ?
+      `, [saleId]);
   }
 
 

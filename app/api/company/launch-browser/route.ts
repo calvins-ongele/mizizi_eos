@@ -1,11 +1,14 @@
 import { fail , ok } from "@/engine/core/http/responses";
 import { platform } from "node:os";
 import { exec } from 'child_process'; 
+import { requireAdmin, requireAuth } from "@/engine/core/http/auth-guard";
 
 export async function POST(req: Request) {
   try { 
 
     const { url } = await req.json();
+    const auth = await requireAuth(req); 
+    requireAdmin(auth.role??'');
    
     await openBrowser(url);
     return ok("success");

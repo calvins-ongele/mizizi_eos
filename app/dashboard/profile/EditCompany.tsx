@@ -49,7 +49,8 @@ export function EditCompany({ user }: { user: User }) {
     license_type: '',
     license_id: '',
     license_expiry: '',
-    pin: ''
+    pin: '',
+    cash_refunds:0
     
   });  
   const [status, setStatus] = useState("");
@@ -241,6 +242,18 @@ const fetcher = (url: string) => fetch(url).then((res) => res.json());
           <div className="mb-3">
             <label htmlFor="logo" className="form-label">Organization Logo</label>
             <input type="file"  className="form-control" id="logo" onChange={handleFileChange}   />
+          </div>
+         </div>
+         <div className="col-sm-6">
+          <div className="mb-3">
+            <label htmlFor="cash_refunds" className="form-label">Approve Cash Refunds Automatically</label>
+            <select className="form-control" id="cash_refunds"
+            defaultValue={form.cash_refunds}  
+            onChange={(e)=>setForm((prev) => ({ ...prev, cash_refunds: Number(e.target.value || 0) }))}
+             >
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+             </select>
           </div>
          </div>
        

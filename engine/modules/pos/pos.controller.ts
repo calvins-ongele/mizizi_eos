@@ -304,6 +304,10 @@ export const posController = {
     return (data);
 
   },
+  async getSaleDetails(saleId:string|number) {
+    const salesData = await posRepository.getSaleDetails(saleId);
+    return ok(salesData);
+  }
 
 
 

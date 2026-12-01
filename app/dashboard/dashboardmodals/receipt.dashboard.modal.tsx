@@ -12,7 +12,7 @@ export default function ReceiptModal({ enquiry, onClose }: InvoiceModalProps) {
   const [open, setOpen] = useState(true);
 
   function activeModal() {
-    onClose();
+    onClose(); 
     setOpen(false);
   }
  

@@ -26,7 +26,7 @@ export default async function ProfilePage() {
   
 
 
-  if (!user) return <p>Unauthorized</p>;
+  if (!user) return <p>Unauthorized</p>; 
 
   return (
     <div className="space-y-6"> 
@@ -435,7 +435,12 @@ export default async function ProfilePage() {
 
                             {/* <!-- Data starts --> */}
                             <div className="bg-danger-subtle rounded-3 border border-danger">
-                              <RequestDeletion />
+                              <div>
+                                {((user.role === 'Admin') || (user.role === 'SuperAdmin')) && (
+                                  <RequestDeletion />
+                                )}
+                              </div>
+                              
                             </div>
                             {/* <!-- Data ends --> */}
 

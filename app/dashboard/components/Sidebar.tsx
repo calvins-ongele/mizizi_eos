@@ -92,9 +92,9 @@ const pathname = headersList.get("x-pathname") || '';
                         <li>
                           <a href="/dashboard/products/definitions/return-reasons">Manage Reasons</a>
                         </li>
-                        <li>
+                        {/* <li>
                           <a href="/dashboard/products/definitions/return-items">Return Item</a>
-                        </li>
+                        </li> */}
                       </ul>
                     </li>
 

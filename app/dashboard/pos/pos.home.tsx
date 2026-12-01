@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Toast } from "../../components/Toast";
 import Swal from "sweetalert2";
-import CustomerModal from "../dashboardmodals/page.dashboard.modal";
+import CustomerModal from "../dashboardmodals/customer.dashboard.modal";
 import { useSearchParams } from "next/navigation";
 import PayModal from "../dashboardmodals/pay.dashboard.modal";
 import useSWR from "swr";
@@ -642,7 +642,7 @@ export default function POSDashboardPage() {
           <button className="action-btn" onClick={
             ()=> printInvoice()
             }><i className="bi bi-printer"></i> Print Invoice</button>
-          <button className="action-btn"><i className="bi bi-tag"></i> Price Change</button>
+          <button onClick={()=>window.location.href="/dashboard/products/definitions/"} className="action-btn"><i className="bi bi-tag"></i> Price Change</button>
           <button className="action-btn"><i className="bi bi-percent text"></i> Discount</button>
           <button className="action-btn" onClick={suspendSale} ><i className="bi bi-pause"></i> Suspend Sale</button>
           <button className="action-btn btn-danger" onClick={voidSale}><i className="bi bi-x"></i> Clear / Void</button>

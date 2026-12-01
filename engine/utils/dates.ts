@@ -12,14 +12,31 @@ export function unix(): number {
   return Math.floor(Date.now() / 1000);
 }
 
+/**
+ * 
+ * @param date  new Date()
+ * @param minutes - negative value substracts instead
+ * @returns new Date()
+ */
 export function addMinutes(date: Date, minutes: number): Date {
-  return new Date(date.getTime() + minutes * 60_000);
+  return new Date(date.getTime() + (minutes * 60_000));
 }
 
+/**
+ * 
+ * @param date  new Date()
+ * @param hours - can be negative to substract
+ * @returns new Date()
+ */
 export function addHours(date: Date, hours: number): Date {
   return addMinutes(date, hours * 60);
 }
-
+/**
+ * 
+ * @param date new Date()
+ * @param days  - negative values substract
+ * @returns new Date()
+ */
 export function addDays(date: Date, days: number): Date {
   return addHours(date, days * 24);
 }

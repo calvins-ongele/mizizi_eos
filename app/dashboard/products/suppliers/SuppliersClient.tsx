@@ -28,7 +28,7 @@ export default function SupplierClient() {
   return (
     <div className="container-fluid px-3 pt-2">
       <div className="row">
-        <div className="col-md-6 mb-3">
+        <div className="col-md-5 mb-3">
           <SupplierAdd
             editing={editing}
             clearEditing={() => setEditing(null)}
@@ -36,9 +36,9 @@ export default function SupplierClient() {
           />
         </div>
 
-        <div className="col-md-6 mb-3">
+        <div className="col-md-7 mb-3">
           <div className="card">
-            <div className="card-body">
+            <div className="card-body table-responsive">
               <table className="table table-striped">
                 <thead>
                   <tr>

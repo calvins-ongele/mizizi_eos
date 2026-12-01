@@ -14,11 +14,13 @@ export const productsController = {
     const greater = Number(form?.greater ?? 0);
     if (!valid.string(form.search))
       return fail(new Error("Invalid search details.."));
-    const data = await productsService.search(
+    const data = await productsRepository.search(
       form.search,
       auth.user_company_id,
+      form.purpose || '',
+      form.saleId || '',
       greater===1?">=":">"
-    );
+    ); 
     return ok(data);
   },
 
@@ -239,10 +241,30 @@ export const productsController = {
       reason_id: Number(form.reason_id),
       description: form.description,
       user_id: Number(auth.id),
+      saleId:String(form.saleId ?? ''),
       company_id: auth.user_company_id,
     });
-    return created(returned);
+   
+    return (returned);
+  },
+  
+  async getPurchasesReceipt(purchaseId: number) {
+    const feedback = await productsRepository.getPurchaseReceipt(purchaseId);
+    return feedback;
+  },
+
+  async refundTicket(req:Request) {
+    const auth = requireAuth(req);
+
+    const form:Customer = await req.json();
+
+    //create schema
+
+    console.log(form);console.log("YP".repeat(14));
+
+    //const r = productsRepository.refundTicket();
   }
+
 
 
 

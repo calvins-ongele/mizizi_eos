@@ -1,8 +1,8 @@
 import { productsRepository } from "./products.repository"; 
 
 export const productsService = {
-  async search(search:string, companyId?: string, greater = '>') {
-    return productsRepository.search(search, companyId, greater);
+  async search(search:string,  companyId?: string, purpose?:string, greater = '>') {
+    return productsRepository.search(search, companyId, purpose, greater);
   },
   async addCategory(data: { name: string; company_id?: string }) {
     return productsRepository.addCategory({

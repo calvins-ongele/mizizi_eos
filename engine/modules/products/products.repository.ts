@@ -1,8 +1,12 @@
 import { BaseModel } from "@/engine/lib/db/BaseModel";
 import { db } from "@/engine/lib/db/mysql.client";
-import { Products } from "./products.types";
-import { fail } from "assert"; 
+import { Products } from "./products.types"; 
 import { uuid } from "../../utils/crypto";
+import { receiptNotePdfHtml } from "@/engine/lib/other-templates/receiptnote"; 
+import { addDays, addHours, formatDateShort, nowUtc, receiptDate } from "@/engine/utils/dates";
+import { ReceiptPrinter } from "@/engine/lib/receipt-printer";
+import puppeteer from "puppeteer";
+import { ok, pdf , fail, created } from "@/engine/core/http/responses";
 
 class ProductsRepository extends BaseModel<Products> {
   protected table = "product_definitions";
@@ -36,27 +40,45 @@ class ProductsRepository extends BaseModel<Products> {
     );
   }
   
-  async search(search: string, companyId?: string, minSign = ">") {
+  async search(search: string, companyId?: string, purpose?:string, saleId?:string, minSign = ">") {
     const searchPattern = `%${search}%`; 
+
+    let mainFrom = "FROM product_definitions pd"; 
+    let additionalWhereCondition = '';
+    const queryValues = [companyId, search, searchPattern];
+    let quantityAvailable = " COALESCE(SUM(sm.quantity), 0) AS quantity_available ";
+
+    if (purpose === 'return') { // fetch max qty available for return
+      additionalWhereCondition = ` AND s.receipt_no = ? `;
+      queryValues.push(saleId);
+      quantityAvailable = `si.quantity as quantity_available`;
+      minSign = ">="; 
+       mainFrom = `FROM sale_items si 
+       JOIN sales s ON si.sale_id = s.id
+                   JOIN product_definitions pd ON si.product_definition_id = pd.id`;
+    }
 
     return await db.query<Products[]>(
       `SELECT
-          pd.barcode, 
+          pd.barcode,  
           pd.id AS product_definition_id, 
           CONCAT(pd.name, IF(pd.size IS NOT NULL, CONCAT(' ', pd.size), '')) AS product_name,
           pd.selling_price AS price_per_unit, 
           pd.cost_price AS cost_price,
-          COALESCE(SUM(sm.quantity), 0) AS quantity_available
-      FROM product_definitions pd
+          ${quantityAvailable}
+          
+      ${mainFrom}
       LEFT JOIN stock_movements sm
           ON sm.product_definition_id = pd.id
       WHERE
+          
           pd.is_active = TRUE 
           AND pd.product_company_id = ?
           AND (
               pd.barcode = ?
               OR pd.name LIKE ?
           )
+          ${additionalWhereCondition}
       GROUP BY
           pd.id,
           pd.barcode,
@@ -67,7 +89,7 @@ class ProductsRepository extends BaseModel<Products> {
       HAVING quantity_available ${minSign}  0
       ORDER BY
           pd.name ASC`,
-      [companyId, search, searchPattern]
+      queryValues
     );
   }
 
@@ -413,6 +435,9 @@ async addSupply(data: { cart:any[], total_cost: number, total_qty:number, userid
   // 1. stock_movements
   // 2.purchases
   // 3. purchase_items
+  /**
+   * @TODO -- use transaction query 
+   * */
 
   const purchase = await db.insert("purchases", {
     uuid: uuid(),
@@ -424,7 +449,7 @@ async addSupply(data: { cart:any[], total_cost: number, total_qty:number, userid
   });
 
   for(const item of data.cart) {
-    const purchaseItems = await db.insert("purchase_items", { 
+    await db.insert("purchase_items", { 
       purchase_id: purchase.id,
       product_definition_id: item.product_definition_id,
       quantity: item.qty,
@@ -473,14 +498,34 @@ async getPurchases(company_id?: string, page = 1, limit = 20) {
 
 }
 
-async returnItems(data: {
+async returnItems(data: {  
       product_definition_id: number, quantity: number, reason_id: number, 
-      description: string, user_id: number, company_id?: string }) {
+      description: string, user_id: number, saleId:string, company_id?: string }) {
+         
+        
+  const now = new Date();
+  //must have been sold within a few hours:
+  const [product] = await db.query(`
+    SELECT items.* 
+    FROM sale_items items
+    JOIN product_definitions pd ON items.product_definition_id = pd.id
+    LEFT JOIN sales s ON sale_id = s.id
+    WHERE pd.id = ? AND s.created_at > ? AND s.status = ?
+    `, [data.product_definition_id, addHours(now, -Number(process.env.RETURN_HRS_ALLOWED) ), 'paid']); //paid just meant completed in this case
+ 
+    if (!product) {
+      return fail(new Error(`Could not find the product's sales record in the last ${process.env.RETURN_HRS_ALLOWED} hours.`));
+    }
+    if (product.quantity < data.quantity) { 
+      return fail(new Error(`You're attempting to return more than ${product.quantity} item(s) possible.`));
+    }
+   
+ 
 
   const purchase = await db.insert("return_items", {
     uuid: uuid(),
     product_definition_id: data.product_definition_id,
-
+    sales_receipt_id:data.saleId,
     quantity: data.quantity,
     reason_id: data.reason_id,
     description: data.description,
@@ -499,12 +544,175 @@ async returnItems(data: {
       user_id:data.user_id||1,
   } ); 
 
-  return purchase.id;
+  //status of the sale
+  //1. reduce sale_items.qty
+  const newQty = Number(product.quantity) - data.quantity; 
+  //2. update this row's qty
+  await db.update('sale_items', {quantity: newQty }, 'id = ?', [product.id]);
+  //3. if newQty === 0, look for other sold items within this sales
+  // if zero too, cancel the whole sale
+  if (newQty <= 0) {
+    const otherSales = await db.query(`SELECT items.* 
+      FROM sale_items items
+      LEFT JOIN sales s ON items.sale_id = s.id
+      WHERE items.quantity > 0 AND items.sale_id = ?
+      `, [product.sale_id]);
+
+      if (otherSales.length === 0) {
+        // Only if all sold items in the list are returned. 
+        await db.update('sales', { status: 'cancelled' }, "id = ? ", [product.sale_id]);
+      }
+  }
+
+  
+
+  return created(purchase.id);
 
 
 }
 
+async getPurchaseReceipt(purchaseId:number) { 
+  const items = await db.query(`SELECT items.*, total_cost, p.quantity total_items_purchased,
+    s.name as supplier_name, s.email as supplier_email, s.phone as supplier_phone ,
+    u.name as user_name, u.email as user_email, u.phone as user_phone, u.user_company_id as user_company_id,
+    pd.name as product_name, pd.size as product_size, pd.barcode as product_barcode
+    FROM purchase_items  items
+    LEFT JOIN product_definitions pd ON pd.id = items.product_definition_id
+    LEFT JOIN purchases p ON items.purchase_id = p.id
+    LEFT JOIN suppliers s ON s.id = p.supplier_name
+    LEFT JOIN users u ON u.id = p.user_id
+    
+    WHERE items.purchase_id = ? `,[purchaseId] );
+    
+    const p = await this.printerList(items); 
+    return p;
 
+
+
+    /**
+     * [
+        {
+    id: 43,
+    purchase_id: 1,
+    product_definition_id: 1,
+    quantity: 50,
+    cost_price: '62.00',
+    created_at: 2026-11-30T10:19:54.000Z,
+    total_cost: '3100.00',
+    total_items_purchased: 50,
+    supplier_name: 'AllPoint',
+    supplier_email: 'allpointstorelimited@gmail.com',
+    supplier_phone: '0729282033',
+    user_name: 'John doe',
+    user_email: 'dashb@gmail.com',
+    user_phone: '0123456777',
+    user_company_id: '2e682df5-2de9-445e-937d-34f8db3260fb',
+    product_name: 'Fanta Blackcurrent',
+    product_size: '500ml',
+    product_barcode: 'BC-BLC-50'
+  }
+      ]
+     */
+ 
+
+}
+
+async printerList(dataToPrint:any[]) {
+   let [company] = await db.query("SELECT * FROM organizations WHERE uuid = ?", [dataToPrint[0].user_company_id ?? '']);
+    if (!company) {
+      company = {
+          institution_name: "Mizizi Classifieds"
+      }
+    }
+    let receiptNoteBody = ""; 
+    let grandTotal = 0;
+    for (let i = 0; i < dataToPrint.length; i++) {
+      const row = dataToPrint[i];
+     const j = i + 1; 
+     const rowVal = Number(row.cost_price || 0) * Number(row.quantity || 0);
+     grandTotal += rowVal;
+     
+      receiptNoteBody +=` 
+          <div class="row mb-2 mb-sm-0 py-25 bgc-default-l4">
+              <div class="d-none d-sm-block col-md-1">${j}</div>
+              <div class="col-md-3">${row.product_name}</div>
+              <div class="d-none d-sm-block col-md-2">${row.quantity}  </div>
+              <div class="d-none d-sm-block col-md-2">${row.product_size} </div>
+              <div class="d-none d-sm-block col-md-2 text-95">KES ${row.cost_price} </div>
+              <div class="col-md-2 text-secondary-d2">KES ${rowVal.toFixed(2)}</div>
+          </div>
+      `;
+       `
+        <tr>
+        <td>${j}</td>
+        <td>${row.product_name} </td>
+        <td>${row.quantity} </td>
+        <td>${row.product_size} </td>
+        <td>KES ${row.cost_price} </td>
+        <td>KES ${rowVal.toFixed(2)} </td>
+        </tr>
+      `;
+    }
+  
+    const tax = (grandTotal) * 16 / 116; // 0.16 * (data.cartValue||0);
+    let html = receiptNotePdfHtml().replaceAll("{{body}}", receiptNoteBody).replaceAll("{{invoice_no}}", dataToPrint[0]?.purchase_id??'' )
+    .replaceAll("{{supplier_name}}", dataToPrint[0].supplier_name||'Suppler')
+    .replace("{{supplier_address}}",  dataToPrint[0].supplier_email||'Suppler Address')
+    .replace("{{supplier_phone}}", dataToPrint[0].supplier_phone||'')
+    .replace("{{due_date}}", formatDateShort(  dataToPrint[0].created_at ?? nowUtc()))
+    .replace("{{payment_status}}", "Paid")
+    .replace("{{comentary_notes}}", ``)
+    .replace("{{subtotal}}", String(grandTotal) )
+    .replace("{{grandtotal}}",  String(grandTotal) )
+    .replace("{{company_name}}", company.institution_name||"")
+    .replace("{{tax}}", tax.toFixed(2) )
+    .replace("{{served_by}}", `${dataToPrint[0].user_name||''}` )
+    .replace("{{pieces_received}}", dataToPrint[0].total_items_purchased??0 ); 
+    
+
+    
+    const sendToPrinter = {
+      company_name:company.institution_name||"",
+      company_address: company.address||"",
+      company_pin: company.pin||"",
+      company_tel:company.phone||"",
+      receipt_no:'',//data.receipt_no,
+      date: receiptDate(),
+      customer_name: '',// data.customer_name || 'Walk-in',
+      customer_phone: '', // data.customer_phone,
+      subtotal:(grandTotal) - 0,
+      tax: tax || 0,
+      total: grandTotal,
+      served_by: `${dataToPrint[0].user_name||''}`,
+      amount_received: 0, //Number(data.cash_amount || 0),
+      payment_method: '', //data.mode_of_payment,
+      dataToPrint,
+
+      
+    };
+    try {
+      const receiptPrinter = new ReceiptPrinter();  
+      const printerResult = await receiptPrinter.print(sendToPrinter);
+      return ok(printerResult);
+    } catch(e) {
+      try {
+        const browser = await puppeteer.launch();
+        const page = await browser.newPage(); 
+        await page.setContent(html); 
+        const pdfBuffer = await page.pdf({
+          format: 'A4',
+          printBackground: true
+        }); 
+        await browser.close(); 
+        return pdf(pdfBuffer, "ReceiptNote");
+      } catch(error) {
+        return fail(error);
+      } 
+      return fail(e);
+    }
+
+
+}
 
 
 

@@ -30,11 +30,13 @@ class CoRepository extends BaseModel<Company> {
   license_expiry: 2026-07-02T09:14:41.000Z,
   pin: 'PIN001234'
 } */
-  async updateOrg(form:{uuid:string, customer_name:string,phone:string|number, email:string, institution_name:string, address:string, website:string|null, pin:string|null, user_role?:string }) {
+  async updateOrg(form:{uuid:string, customer_name:string,phone:string|number, email:string, institution_name:string, address:string, website:string|null, pin:string|null, 
+    cash_refunds:string|number,
+    user_role?:string }) {
     const upd = await db.update("organizations", {
       customer_name: form.customer_name, phone:form.phone,email:form.email,
       institution_name:form.institution_name, address:form.address, website:form.website,
-      pin:form.pin
+      pin:form.pin, cash_refunds:form.cash_refunds
 
     }, "uuid = ?", [form.uuid]); 
 

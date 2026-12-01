@@ -10,7 +10,11 @@ export async function DELETE(
 ) {
   try {
     //const { id } = await params; //
-    const { id } = await getParams(params);
+    const { id } = await getParams(params); 
+
+    if (!Number(id)) {
+      return fail("Invalid deletion detials. Kindly try again.");
+    }
 
     const auth = await requireAuth(req);
     const userId = parseId(id); 
