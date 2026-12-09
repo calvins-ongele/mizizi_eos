@@ -160,7 +160,7 @@ export default function POSDashboardPage() {
       return;
     }
 
-    const res = await fetch("/api/products", {
+    const res = await fetch("/api/pos/products", {
       method: "POST",
       body: JSON.stringify({ search: q }),
     });
@@ -186,7 +186,7 @@ export default function POSDashboardPage() {
     function playAudio() {
       const audio = new Audio('/uploads/soundshelfstudio-ui-drop-error-521939.mp3');
       audio.currentTime = 0; // Rewind to the start if it was already playing
-        audio.volume = 1;
+        audio.volume = 0.05;
         audio.play()
             .then(() => console.log('Audio playing successfully'))
             .catch(error => console.error('Audio playback failed:', error));
@@ -514,7 +514,7 @@ export default function POSDashboardPage() {
         {/* LEFT PANEL */}
         <div style={{ width: "68%" }}>
           <div className="table-container">
-          <table className="table excel-table mb-2">
+          <table className="table excel-tablex mb-2">
             <thead>
               <tr>
                 <th>Description</th>

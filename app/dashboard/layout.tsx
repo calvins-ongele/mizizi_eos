@@ -25,7 +25,7 @@ export default async function DashboardLayout({ children, }: { children: React.R
   return (
     <section>
       {/* <!-- Page wrapper starts --> */}
-      <div className="page-wrapper">
+      <div className="page-wrapper"> 
         {/* <!-- App header starts --> */}
         <Navbar user={user} company={comp} cart={carts} />
         {/* <!-- App header ends -->
@@ -41,7 +41,8 @@ export default async function DashboardLayout({ children, }: { children: React.R
             {children}
            
             {/* <!-- App footer starts --> */}
-            <div className="app-footer fixed-footer" style={{position:"fixed", bottom:0, width:"100%", backgroundColor:"#f8f9fa", padding:"10px 0", textAlign:"center"}}>
+            
+            <div className="d-none" style={{position:"fixed", bottom:0, width:"100%", opacity:"1", padding:"10px 0", textAlign:"center", background:"var(--bs-secondary-bg)"}}>
               <span className="small">© {comp.name} {new Date().getFullYear()}</span>
             </div>
             {/* <!-- App footer ends --> */}

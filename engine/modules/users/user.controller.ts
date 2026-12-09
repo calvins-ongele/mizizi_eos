@@ -8,6 +8,7 @@ import {
 import { userService } from "./user.service";
 import { requireAuth, requireAdmin } from "@/engine/core/http/auth-guard";
 import { userRepository } from "./user.repository"; 
+import { NewTeams } from "@/engine/core/validation/schemas/teams.schema";
 
 export const userController = { 
   async register(req: Request) {
@@ -114,8 +115,72 @@ export const userController = {
     }
     const deleted = await userRepository.deleteUser(id);
 
-    if (deleted) return ok("User successfully deleted");
+    if (deleted) {
+      userRepository.logAction(1, "delete_user", `Deleted user with ID: ${id}`, company_id);
+      return ok("User successfully deleted");
+    }
     return fail(new Error("Could not delete user"));
+  },
+
+
+  async fetchTeams(req:Request) {
+    const auth = await requireAuth(req);
+    const companyId = auth.user_company_id
+    const teams = await userRepository.fetchTeams(companyId ?? '');
+    return ok(teams);
+  },
+
+  async createTeams(req:Request) {
+    const auth = await requireAuth(req);
+    const form = await valid.schema(NewTeams, await req.json());  
+    const teams = await userRepository.createTeams(form, auth.id ??'', auth.user_company_id ?? '');
+    return ok(teams);
+
+  },
+
+  async fetchRolesWithPermissions(req:Request) {
+    const auth = await requireAuth(req); 
+    const companyId = auth.user_company_id;
+    const roles = await userRepository.fetchRolesWithPermissions(companyId??''); 
+    return ok(roles);
+  },
+
+  async createRoles(req:Request){
+    const auth = await requireAuth(req); 
+    const companyId = auth.user_company_id;
+    const form = await req.json();
+    const updated = await userRepository.createRoles(form, companyId??''); 
+    return created(updated);
+  }, 
+  async updateRolesWithPermissions(req:Request){  
+    const auth = await requireAuth(req); 
+    const companyId = auth.user_company_id;
+    const form = await req.json();
+    const updated = await userRepository.updateRolesWithPermissions(form, companyId??'', auth.id??''); 
+    return ok(updated);
+  } 
+  ,
+  async deleteRole(req:Request){
+    const auth = await requireAuth(req); 
+    const companyId = auth.user_company_id;
+    const form = await req.json();
+    const deleted = await userRepository.deleteRole(form, companyId??''); 
+    return ok(deleted);
+  },
+
+  async fetchActivityLogs(req:Request, page = 1, limit = 10) {
+    const auth = await requireAuth(req); 
+    const companyId = auth.user_company_id;
+    const logs = await userRepository.fetchActivityLogs(companyId??'', page, limit); 
+    userRepository.logAction(auth.id??'', "fetch_activity_logs", `Fetched activity logs for company ID: ${companyId}`, companyId);
+    return ok(logs);
+  },
+  async refundQueue(req:Request, page = 1, limit = 10) {
+    const auth = await requireAuth(req); 
+    const companyId = auth.user_company_id;
+    const logs = await userRepository.fetchRefundQueue(companyId??'', page, limit); 
+    userRepository.logAction(auth.id??'', "fetch_refund_queue", `Fetched refund queue for company ID: ${companyId}`, companyId);
+    return ok(logs);
   }
 
 

@@ -1,5 +1,5 @@
 "use client"; 
-import {  useState } from "react";
+import React, {  useState } from "react";
 import OverlayScrollbarsInit from "@/app/components/customscrollbar";
 import { 
   BootstrapBundle, 
@@ -8,8 +8,7 @@ import {
   MomentMin, 
 } from "@/app/components/JsClients";
 import Loading from "@/app/components/Loading";
-import useSWR from "swr";
-import { toIso } from "../planifi/page";
+import useSWR from "swr"; 
 import Swal from "sweetalert2";
 
 
@@ -71,8 +70,10 @@ export default function CustomersPage() {
           </div>
           {/* <!-- App Hero header ends -->
 
+
           <!-- App body starts --> */}
           <div className="app-body">
+          <UserGrowthPage />
 
             {/* <!-- Row start --> */}
             <div className="row gx-4">
@@ -231,7 +232,7 @@ export default function CustomersPage() {
         </div>
             
 
-
+ 
           
             <JqueryMin />
             <BootstrapBundle />
@@ -240,6 +241,97 @@ export default function CustomersPage() {
             <CustomMin />
         </div>
     );
+}
+ 
+
+
+
+ function UserGrowthPage() {
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MAU_VALUES = [4200, 4800, 5100, 5600, 6200, 6800, 7400, 8100, 8500, 8700, 8800, 9000];
+
+  const maxVal = 10000;
+  const chartWidth = 1100;
+  const chartHeight = 200;
+  const padLeft = 50;
+  const padRight = 20;
+
+  const points = MAU_VALUES.map((val, idx) => {
+    const x =
+      padLeft + (idx / (MAU_VALUES.length - 1)) * (chartWidth - padLeft - padRight);
+    const y = chartHeight - (val / maxVal) * (chartHeight - 20);
+    return { x, y, val, month: MONTHS[idx] };
+  });
+
+  const polylineStr = points.map((p) => `${p.x},${p.y}`).join(' ');
+
+  return (
+    <div className="container-fluid p-4 min-vh-100">
+      <div className="app-card p-4">
+        <div className="mb-4">
+          <h1 className="h4 fw-bold mb-1">User Growth</h1>
+          <p className="text-muted-slate small mb-0">Monthly active users over time</p>
+        </div>
+
+        <div className="w-100 overflow-x-auto">
+          <div style={{ minWidth: 760 }}>
+            <svg viewBox={`0 0 ${chartWidth} ${chartHeight + 35}`} className="w-100">
+              {/* Y-Axis Gridlines & Labels */}
+              {[10000, 7500, 5000, 2500, 0].map((tick) => {
+                const y = chartHeight - (tick / maxVal) * (chartHeight - 20);
+                return (
+                  <g key={tick}>
+                    <text
+                      x={padLeft - 12}
+                      y={y + 4}
+                      textAnchor="end"
+                      fill="#8b9bb4"
+                      fontSize="11"
+                    >
+                      {tick}
+                    </text>
+                    <line
+                      x1={padLeft}
+                      y1={y}
+                      x2={chartWidth - padRight}
+                      y2={y}
+                      stroke="#1c2536"
+                      strokeDasharray="3 3"
+                    />
+                  </g>
+                );
+              })}
+
+              {/* Growth Line */}
+              <polyline
+                fill="none"
+                stroke="#b4f736"
+                strokeWidth="2.5"
+                points={polylineStr}
+              />
+
+              {/* Data Points & X-Axis Labels */}
+              {points.map((p) => (
+                <g key={p.month}>
+                  <circle cx={p.x} cy={p.y} r="4" fill="#b4f736" />
+                  <text
+                    x={p.x}
+                    y={chartHeight + 22}
+                    textAnchor="middle"
+                    fill="#8b9bb4"
+                    fontSize="11"
+                  >
+                    {p.month}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 

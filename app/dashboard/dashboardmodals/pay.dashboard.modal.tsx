@@ -1,8 +1,126 @@
 "use client";
-
-import Loading from "@/app/components/Loading"; 
+import  { MiniLoading } from "@/app/components/Loading"; 
 import { getCookies, setCookies } from "@/app/lib/manageCookies";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { loadScript } from "@paypal/paypal-js";
+import { ppid } from "process";
+
+interface PPButtons {
+  clientId:string, 
+  amount:number, 
+  currency: string,
+  onSuccess:Function, 
+  onError:Function
+};
+
+export function PayPalButon( {
+  clientId, amount, currency, onSuccess, onError
+}:PPButtons) {
+  const containerRef = useRef(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError ] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let buttons:any = null;
+
+    async function initPaypal() {
+      try {
+        const pp = await loadScript({
+          clientId:clientId,
+          intent:'caputure',
+          components:'buttons',
+          currency:currency
+
+        });
+
+        if (cancelled || !pp || !containerRef.current ) return;
+
+        if (typeof pp?.Buttons !== "function") return;
+
+        buttons = pp.Buttons({
+          style:{layout:"vertical", color:'gold', shape:'rect', label:'paypal'},
+          createOrder: async()=>{
+            const response = await fetch('/api/orders', {
+              method:"POST",headers:{ "Content-Type":"application/json" },
+              body:JSON.stringify({amount:amount, currency:currency})
+            });
+            if (!response.ok) throw new Error("Unable to create paypal order");
+            const order = await response.json();
+            return order.id;
+          },
+          onApprove: async (feedback)=> {
+            console.log(feedback);
+            const response = await fetch(`/api/capture/orderId`, {method:"POST"});
+            if (!response.ok) throw new Error("Capturing payment failed.");
+            const result = await response.json();
+            onSuccess(result);
+          },
+          onCancel:()=>{
+            console.log("Paypal checkout cancelled");
+          },
+          onError:(err) => {
+              console.log("Paypal error", err);
+              onError?.(err)
+          }
+        });
+
+        if (cancelled) {
+          await buttons.close();
+          return;
+        }
+        await buttons.render(containerRef.current);
+
+      } catch(e:any) {
+        console.log("Payal init failed", e);
+        if (!cancelled){
+          setError(e.message || "Paypal init failed");
+          onError?.apply(e);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    initPayPal();
+    return () => {
+      cancelled = true;
+      buttons?.close.catch(console.error);
+    };
+  }, [clientId, amount, currency]);
+
+  return (
+    <div>
+      {loading && <p>Loading Paypal buttons ...</p>}
+      {error && <p>{error}</p>}
+      <div ref={containerRef} />
+    </div>
+  );
+
+
+}
+
+async function initPayPal() {
+  const paypal = await loadScript({
+    clientId: "YOUR_SANDBOX_CLIENT_ID",
+    currency: "USD",
+  });
+
+  if (paypal?.Buttons) {
+    await paypal.Buttons({
+      createOrder: async () => {
+        const res = await fetch("/api/orders", { method: "POST" });
+        const data = await res.json();
+        return data.id;
+      },
+      onApprove: async (data) => {
+        await fetch(`/api/orders/${data.orderID}/capture`, { method: "POST" });
+      },
+    }).render("#paypal-button-container");
+  }
+}
+
+
  
 
 interface InvoiceModalProps {
@@ -184,6 +302,18 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
   }
   }
 
+  const ppInitData = {
+    clientId: '',
+    amount:40,
+    currency:'KES',
+    onSuccess:(result:any)=> {
+      console.log("Payment completed:", result)
+    },
+    onError:(error:any)=> {
+      console.error(error);
+    }
+  };
+
   return (
     <div className={open ? "show vmodal" : "remove vmodal"}>
       <div className="vmodal-backdrop"></div>
@@ -196,7 +326,7 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
         <div className="vmodal-body"> 
             <nav>
             <div
-              style={{ maxHeight: "20px" }}
+              
               className="nav nav-tabs"
               id="nav-tab"
               role="tablist"
@@ -253,7 +383,7 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
             </div>
           </nav>
 
-          <div className="tab-content" id="nav-tabContent">
+          <div className="tab-content" id="nav-tabContent"  >
             <div
               className="tab-pane fade show active"
               id="nav-stk"
@@ -262,8 +392,8 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
               tabIndex={0}
             >
               <div
-                className="card"
-                style={{ maxHeight: "300px", overflow: "auto" }}
+                className="cardx"
+                style={{ height: "300px", overflow: "auto" }}
               >
                 <hr></hr>
                 <h5 className="card-header ">Prompt the customer for payment</h5>
@@ -297,10 +427,7 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
                               defaultValue={enquiry.amount}
                             />
                           </div>
-                        </div> 
-                     
-                     
-
+                        </div>  
                     <div className="message-box"> </div>
                   </div>
                 </div>
@@ -310,7 +437,7 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
               <div className="modal-footer">
 
                 {loading && (
-                    <Loading  height={50} />
+                    <MiniLoading  height={50} />
                   )}
                     {!loading && (
                     
@@ -331,8 +458,8 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
               tabIndex={0}
             >
               <div
-                className="card"
-                style={{ maxHeight: "300px", overflow: "auto" }}
+                className="cardx"
+                style={{ height: "300px", overflow: "auto" }}
               >
                 <div className="card-bodyx mt-3">
                    
@@ -366,17 +493,17 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
             >
               <div
                 className="cardx"
-                style={{ maxHeight: "300px", overflow: "auto" }}
+                style={{ height: "300px", overflow: "auto" }}
               ><hr></hr>
-                <div className="card-body mt-3">
+                <div className="card-body  ">
                    
-                  <div className="mt-3">  
+                  <div className="mt- ">  
                         {/* <!----------st----------------> */} 
-                        <div className="col-md-12 mb-5 mt-5"> 
+                        
 
                           <div className="mb-3">
                             <label>Amount Due</label>
-                            <input className="form-control "  style={{background:"grey",fontSize:"40px"}}
+                            <input className="form-control "  style={{background:"grey",fontSize:"22px"}}
                             defaultValue={`KES ${enquiry.amount}`}  readOnly={true}
                             />
                           </div>
@@ -391,15 +518,15 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
 
                            <div className="d-flex justify-content-center">
                             {loading && (
-                              <Loading />
+                              <MiniLoading />
                             )}
                              {!loading && (
                              <button  
                              onClick={()=>paidViaCash()}
-                             className="form-control btn btn-success" >Paid Via Cash?</button>
+                             className="form-control btn btn-success mt-3" >Paid Via Cash?</button>
                              )}
                            </div> 
-                        </div> 
+                       
  
                   </div>
                 </div>
@@ -416,7 +543,7 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
             >
               <div
                 className="cardx"
-                style={{ maxHeight: "300px", overflow: "auto" }}
+                style={{ height: "300px", overflow: "auto" }}
               ><hr></hr>
                 <div className="card-body mt-3">
                    
@@ -424,7 +551,14 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
                         {/* <!----------st----------------> */} 
                         <div className="col-md-12 mb-5 mt-5"> 
                            <div className="d-flex justify-content-center">
-                             <h2  className=" " >Coming Soon!</h2>
+                             <PayPalButon
+                             clientId={ppInitData.clientId}
+                             amount={ppInitData.amount}
+                             currency={ppInitData.currency}
+                             onSuccess={ppInitData.onSuccess}
+                             onError={ppInitData.onError}
+
+                             />
                            </div> 
                         </div>   
  
@@ -464,3 +598,4 @@ export default function PayModal({ enquiry, onClose, onSave }: InvoiceModalProps
     </div>
   );
 }
+ 

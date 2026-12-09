@@ -13,7 +13,7 @@ export default function HomeDashboardPage() {
     <div className=" ">  
  
     <div className="space-y-6 "> 
-      <div className="app-body bg-white">
+      <div className="app-body  ">
         <SalesChart />
       </div>
     </div>

@@ -53,7 +53,7 @@ export function LoginForm({ cname, logo }: any) {
             <div className="auth-box">
               <div className="d-flex justify-content-start ">
                 <a href="/" className="auth-logo mb-4">
-                  <img src={logo} alt={cname} />
+                  <img src={logo} alt={cname} /> 
                 </a>
                 <h3 className="mb-4">Login</h3>
               </div>

@@ -1,7 +1,8 @@
 @import url("overlayscrollbars");
+@import url("bootstrap.css");
 @import url("main.min.css");
 @import url("react-big-calendar/lib/css/react-big-calendar.css");
-/* @import url("b.css"); */ 
+ 
             
 * { 
     --dark-header-bg: #3a0d18;
@@ -14,6 +15,7 @@
     --gold-text: #cca800;
     --header-burgundy: #521021;
     --card-bg: #fdfaf6;
+    
 }
 
 .localContainer {
@@ -139,7 +141,7 @@
   top: 100%;
   left: 0;
   right: 0;
-  background: #fff;
+  background: var(--bs-body-bg);
   border: 1px solid #ccc;
   max-height: 220px;
   overflow-y: auto;
@@ -152,7 +154,7 @@
 }
 
 .suggestion-item:hover {
-  background: #e8f0ff;
+  background: var(--bs-body-bg);
 }
 .fixedbottom {
   position: fixed;
@@ -277,7 +279,7 @@
         position:relative;
         width:100%;
         max-width:500px;
-        background:#fff;
+        background:var(--bs-body-bg);
         border-radius:14px;
          display:flex;
     flex-direction:column;
@@ -827,3 +829,188 @@
           background: rgb(244, 233, 233) !important;
           padding: 10px;
         }
+
+        /* Custom Theme Utilities */
+.bg-canvas { background-color: var(--bg-canvas) !important; }
+.bg-panel { background-color: var(--bg-card) !important; }
+.border-subtle { border-color: var(--border-subtle) !important; }
+.border-lime-subtle { border-color: var(--border-lime) !important; }
+.text-muted-slate { color: var(--text-muted) !important; }
+.text-lime { color: var(--accent-lime) !important; }
+.bg-lime-soft { background-color: var(--accent-lime-soft) !important; }
+
+.btn-lime {
+  background-color: var(--accent-lime);
+  color: var(--bs-btn-bg);
+  font-weight: 600; 
+  border: none;
+  border-radius: 0.65rem;
+}
+.btn-lime:hover {
+  background-color: var(--accent-lime-hover);
+  color: var(--bs-btn-hover-bg);
+}
+
+.btn-dark-outline {
+  background-color: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.65rem;
+}
+.btn-dark-outline:hover {
+  background-color: var(--bg-card-hover);
+  color: var(--text-main);
+  border-color: #2c3a52;
+}
+
+.app-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.85rem;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.app-card-active {
+  background-color: rgba(180, 247, 54, 0.05);
+  border: 1px solid var(--border-lime);
+  border-radius: 0.85rem;
+}
+
+.search-input-dark {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  border-radius: 0.65rem;
+}
+.search-input-dark:focus {
+  background-color: var(--bg-input);
+  border-color: var(--accent-lime);
+  color: var(--text-main);
+  box-shadow: none;
+}
+.search-input-dark::placeholder {
+  color: var(--text-muted);
+}
+.mail-overflow-hidden {
+    overflow: hidden;
+    width: 30px;
+}
+.text-truncate-wrap {
+    overflow: hidden;
+    text-overflow:ellipsis;
+    white-space: nowrap;
+}
+/* app/calendar-theme.css */
+.rbc-calendar {
+  background-color: #070b12;
+  color: #f1f5f9;
+  font-family: inherit;
+}
+
+.rbc-month-view,
+.rbc-time-view,
+.rbc-header,
+.rbc-day-bg,
+.rbc-month-row,
+.rbc-time-content,
+.rbc-time-header-content,
+.rbc-timeslot-group,
+.rbc-day-slot .rbc-time-slot {
+  border-color: #1c2536 !important;
+}
+
+.rbc-header {
+  padding: 12px 0;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #8b9bb4;
+  border-bottom: 1px solid #1c2536 !important;
+}
+
+.rbc-off-range-bg {
+  background-color: #090e17 !important;
+}
+
+.rbc-off-range .rbc-button-link {
+  color: #475569;
+}
+
+.rbc-today {
+  background-color: rgba(180, 247, 54, 0.04) !important;
+}
+
+/* Date Number & Lime Circle for Today */
+.rbc-date-cell {
+  text-align: center;
+  padding: 8px 4px 4px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.rbc-date-cell.rbc-now .rbc-button-link {
+  background-color: var(--bs-primary);
+  color: #070b12;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+/* Pill Events */
+.rbc-event {
+  border-radius: 6px !important;
+  padding: 2px 8px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  border: none !important;
+  margin-bottom: 2px;
+}
+
+.rbc-slot-selection {
+  background-color: rgba(180, 247, 54, 0.2) !important;
+  border: 1px dashed var(--bs-primary) !important;
+  color: var(--bs-primary) !important;
+}
+
+.rbc-time-gutter .rbc-timeslot-group {
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.rbc-current-time-indicator {
+  background-color: var(--bs-primary) !important;
+}
+
+.pagination-select {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  border-radius: 0.65rem;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+
+.part-s {
+  display:none;
+  opacity: 0;
+  transform: translate(20px);
+  transition: 
+    opacity 0.3s ease-out,
+    transform 0.3s ease-out,
+    display 0.3s allow-discrete;
+}
+.part-s.active {
+  display: block;
+  opacity: 1;
+  transform: translate(0);
+  @starting-style {
+    opacity: 0;
+    transform: translate(20px);
+  }
+}
+
+.preserve-breaks {
+  white-space: pre-line;
+}

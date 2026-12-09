@@ -3,7 +3,7 @@ import { valid } from "@/engine/core/http/validator";
 import { ok, created, fail, blob, pdf } from "@/engine/core/http/responses"; 
 import { posRepository } from "./pos.repository"; 
 import { posService } from "./pos.services"; 
-import { DateFilterType } from "@/engine/types/sales"; 
+import { DateFilterType } from "@/engine/types/analytics"; 
 import { db } from "@/engine/lib/db/mysql.client";  
 
 export const posController = {
@@ -243,10 +243,10 @@ export const posController = {
         posRepository.voidSale({user_id, company_id, uid});
         return ok("Success");
     },
-    async fetchSales(req: Request, page=1, limit=10) { 
-    const auth = await requireAuth(req);
-    const company_id = auth.user_company_id;
-    const data = await posRepository.fetchSales( auth.user_company_id ??'', page, limit );
+    async fetchSales(req:{request:Request, page:number, limit:number, search:string, status:string, date:string}) { 
+ 
+    const auth = await requireAuth(req.request); 
+    const data = await posRepository.fetchSales(req, auth.user_company_id ??'' );
 
     return ok(data);
 

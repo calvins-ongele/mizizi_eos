@@ -243,9 +243,13 @@ export const productsController = {
       user_id: Number(auth.id),
       saleId:String(form.saleId ?? ''),
       company_id: auth.user_company_id,
+      customerName:String(form.customerName??''),
+      customerPhone:String(form.customerPhone??''),
+      customerEmail:String(form.customerEmail??''),
+      method: String(form.method??'')
     });
    
-    return (returned);
+    return ok(returned);
   },
   
   async getPurchasesReceipt(purchaseId: number) {
@@ -254,15 +258,15 @@ export const productsController = {
   },
 
   async refundTicket(req:Request) {
-    const auth = requireAuth(req);
-
-    const form:Customer = await req.json();
-
+    const auth = await requireAuth(req); 
+    const form = await req.json();  
     //create schema
 
     console.log(form);console.log("YP".repeat(14));
 
-    //const r = productsRepository.refundTicket();
+    const r = await productsRepository.refundTicket(form, auth.user_company_id ?? '', auth.id ?? '');
+    productsRepository.logAction(auth.id??'', "refund_ticket", `Refund ticket generated with ID: ${r.id}`, auth.user_company_id ?? '');
+    return ok(r);
   }
 
 

@@ -500,7 +500,9 @@ async getPurchases(company_id?: string, page = 1, limit = 20) {
 
 async returnItems(data: {  
       product_definition_id: number, quantity: number, reason_id: number, 
-      description: string, user_id: number, saleId:string, company_id?: string }) {
+      description: string, user_id: number, saleId:string, company_id?: string 
+      customerName?:string,customerPhone?:string,customerEmail?:string, method?:string
+    }) {
          
         
   const now = new Date();
@@ -565,8 +567,30 @@ async returnItems(data: {
   }
 
   
+  const amount = data.quantity * Number(product.selling_price);
+  const [company] = await db.query('SELECT * FROM organizations WHERE uuid = ?', [data.company_id]);
+  let status = 'pending';
+  let msg = "A refund has been requested awaiting approval.";
+  if (company.cash_refunds === 1) {
+    status = 'approved';
+    msg = "Cash refunds are automatically approved. You are free to proceed.";
+  }
 
-  return created(purchase.id);
+  const customerId = await this.saveCustomer(data.company_id??'', data.customerName??'', data.customerPhone??"", data.customerEmail??"");
+
+  await db.insert('refund_queue', {
+    sale_receipt_no:data.saleId,
+    sale_item_id:product.id,
+    return_id:purchase.id,
+    requested_by:data.user_id,
+    amount,
+    status,
+    company_id:data.company_id,
+    customer_id:customerId,
+    refund_method:data.method
+  });
+
+  return created(msg);
 
 
 }
@@ -712,6 +736,15 @@ async printerList(dataToPrint:any[]) {
     }
 
 
+}
+async refundTicket(form:any, companyId:string, userId:string|number) {
+  const purchase = await db.insert("refund_tickets", {
+    uuid: uuid(),
+    company_id: companyId,
+    user_id: userId,
+    form_data: JSON.stringify(form)
+  });
+  return purchase.id;
 }
 
 

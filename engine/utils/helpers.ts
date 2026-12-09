@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 export function capitalizeFirstLetter(str:string) {
   if (!str) return str; 
   return str.charAt(0).toUpperCase() + str.slice(1);
@@ -43,4 +44,15 @@ export function generateBarcode() {
     const body = "200" + Date.now().toString().slice(-9); // 12 digits
 
     return body + ean13CheckDigit(body);
+}
+export function extractNumber(str:string):number|null {
+  const match = str.match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
+export async function serverName() {
+  const headersList = await headers();
+  const host = headersList.get('host') || '';
+  //const serverName = host.split(':')[0];
+  return host;
 }

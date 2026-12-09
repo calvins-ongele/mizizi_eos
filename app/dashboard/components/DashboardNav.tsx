@@ -1,3 +1,4 @@
+import { ToggleTheme } from "@/app/components/ToggleTheme";
 import { LogoutButton } from "@/app/dashboard/components/Logout"; 
 
 export async function Navbar({ user, company, cart }: any) {
@@ -58,8 +59,10 @@ export async function Navbar({ user, company, cart }: any) {
             />
             <i className="bi bi-search"></i>
           </div>
-          {/* <!-- Search container ends -->
-      
+          <div className="d-lg-flex d-none gap-3 actions-block">
+            <ToggleTheme />
+          </div>
+          {/* <!-- Search container ends --> 
                 <!-- Actions block starts --> */}
           <div className="d-lg-flex d-none gap-3 actions-block">
             <div className="dropdown">
@@ -73,7 +76,7 @@ export async function Navbar({ user, company, cart }: any) {
                 <i className="bi bi-cart2 lh-1"></i>
                 <span className="count-label">{cart?.data?.length ?? 0}</span>
               </a>
-              <div className="dropdown-menu dropdown-menu-end dropdown-300">
+              <div className="dropdown-menu dropdown-menu-end dropdown-300" style={{width:200}}>
                 <div className="dropdown-header fw-semibold">Orders</div>
                 <div className="scroll250">
                   <div className="d-grid gap-3 p-3">
@@ -81,7 +84,7 @@ export async function Navbar({ user, company, cart }: any) {
                     { cart?.data?.map((row: any, i: number) => (  
 
                     <div className="order-item border-bottom pb-3" key={row.uid}>
-                      <a href={`/dashboard?uid=${row.uid}`}>
+                      <a href={`/dashboard/pos?uid=${row.uid}`}>
                       <div className="d-flex justify-content-between align-items-center mb-1">
                         <span className="badge border border-primary text-primary rounded-pill">
                           {row.customer_name || row.uid.slice(0, 8)} 
@@ -90,7 +93,7 @@ export async function Navbar({ user, company, cart }: any) {
                           {
                               new Intl.DateTimeFormat('en-GB', {
                                 day: 'numeric',
-                                month: 'long',
+                                month: 'short',
                                 year: 'numeric',
                                 timeZone: 'UTC'  
                               }).format(new Date(row.created_at))
@@ -282,7 +285,7 @@ export async function Navbar({ user, company, cart }: any) {
                   className="rounded-circle img-3x me-2"
                   alt="Modern Admin Dashboard"
                 />
-                <div>
+                <div> 
                   <h6 className="mb-0 fw-semibold">{user.name}</h6>
                   <small className="text-muted">{user.role}</small>
                 </div>
@@ -314,9 +317,17 @@ export async function Navbar({ user, company, cart }: any) {
                 className="dropdown-item d-flex align-items-center py-2 border"
                 href="/dashboard/reset-password"
               >
-                <i className="bi bi-shield-lock me-2 text-primary"></i>
-                <span>Reset Password</span>
+                <i className="bi bi-lock me-2 text-primary"></i>
+                <span>Reset Password </span>
               </a>
+              {(user.role === 'SuperAdmin') && (
+                
+              <a className="dropdown-item d-flex align-items-center py-2 border"
+                href="/dashboard/super-admin" >
+                <i className="bi bi-shield-lock me-2 text-primary"></i>
+                <span>Super Admin </span>
+              </a>
+              ) }
               <div className="d-grid mt-2">
                 <LogoutButton />
                  

@@ -58,10 +58,12 @@ export async function noAuth(req: Request) {
 
   return true;
 }
-export function requireAdmin(role:string) {
+export function requireAdmin(role:string, superAdmin = false) {
   const roles = ['SuperAdmin', 'Admin'];
+  if (superAdmin) roles.pop();
   if (!roles.includes(role)) throw new ForbiddenError();
 }
+
 
 export function requireRole(user: any, roles: string[]) {
   if (!roles.includes(user.role)) throw new ForbiddenError();

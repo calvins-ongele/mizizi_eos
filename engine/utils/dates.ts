@@ -1,5 +1,7 @@
 // engine/utils/dates.ts
 
+import { extractNumber } from "./helpers";
+
 export function nowUtc(): Date {
   return new Date(Date.now());
 }
@@ -75,4 +77,61 @@ export function receiptDate(date: Date | string | number = new Date() ) {
         hour = 12;
 
     return `${day} ${month} ${year} ${hour}:${minute} ${ampm}`;
+}
+
+/**
+ * 
+ * @param filterPeriod 
+ * @param customFrom 
+ * @param customTo 
+ * @returns object {startDate, endDate}
+ */
+export function filterDates(filterPeriod:string, customFrom?:string, customTo?:string) {
+  const now = new Date();
+  let startDate = new Date();
+  let endDate = new Date();
+
+  // 1. Calculate Date Range
+  switch (filterPeriod) {
+    case 'today':
+      startDate.setHours(0, 0, 0, 0);
+      endDate.setHours(23, 59, 59, 999);
+      break;
+    case '7days':
+      startDate.setDate(now.getDate() - 7);
+      break;
+    case '30days':
+      startDate.setDate(now.getDate() - 30);
+      break;
+    case '90days':
+      startDate.setDate(now.getDate() - 90);
+      break;
+    case 'custom':
+      if (!customFrom || !customTo) {
+        throw new Error("Custom date filter requires both 'customFrom' and 'customTo'.");
+      }
+      startDate = new Date(customFrom);
+      endDate = new Date(customTo);
+      endDate.setHours(23, 59, 59, 999);
+      break;
+    default:
+      //extract number from the string
+      const days = extractNumber(filterPeriod); 
+      if (!days) break;
+      startDate.setDate(now.getDate() - days );
+      break;
+  }
+
+  return {startDate, endDate};
+}
+
+export function formatYmdHis(date = new Date()):string {
+  const pad = (n:any) => String(n).padStart(2, '0');
+  const Y = date.getFullYear();
+  const m = pad(date.getMonth() + 1);
+  const d = pad(date.getDate());
+  const H = pad(date.getHours());
+  const i = pad(date.getMinutes());
+  const s = pad(date.getSeconds());
+  return `${Y}${m}${d}${H}${i}${s}`;
 }

@@ -27,7 +27,7 @@ export function SearchForm({ cname, logo }: any) {
     form.set("search", searchInput);
     const payload = Object.fromEntries(form.entries());
 
-    const res = await fetch("/api/products", {
+    const res = await fetch("/api/pos/products", {
       method: "POST",
       body: JSON.stringify(payload),
     });

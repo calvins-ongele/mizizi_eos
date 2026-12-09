@@ -3,11 +3,11 @@ import { BaseModel } from "@/engine/lib/db/BaseModel";
 import { db } from "@/engine/lib/db/mysql.client";  
 import { receiptPdfHtml } from "@/engine/lib/other-templates/receipt";
 import { uuid, rand } from "@/engine/utils/crypto";
-import { formatDateShort, nowUtc, receiptDate } from "@/engine/utils/dates";
+import { filterDates, formatDateShort, nowUtc, receiptDate } from "@/engine/utils/dates";
 import puppeteer from "puppeteer"; 
 //import test from "node:test";
 
-import { DateFilterType, SalesFilterParams, SalesChartData } from '@/engine/types/sales';
+import { DateFilterType, SalesFilterParams, SalesChartData } from '@/engine/types/analytics';
 import { Products } from "../products/products.types";
 import { contentRepository } from "../content/content.repository";
 import { ReceiptPrinter } from "@/engine/lib/receipt-printer"; 
@@ -502,29 +502,57 @@ class PosRepository extends BaseModel<any> {
   }
 
   
-  async fetchSales(company_id?:string, page = 1, limit = 10) { 
+  async fetchSales(req:{request:Request, page:number, limit:number, search:string, status:string, date:string}, company_id:string) { 
     
-    const offset = ( (page - 1)==1?1: (page - 1) ) * limit;
+    const offset = ( (req.page - 1)==1?1: (req.page - 1) ) * req.limit;
+    const filteredDates = filterDates(req.date);
+
+    const queryValues = [ ];
+    let searchQuery = '';
+    if (req.search.length > 0) {
+      searchQuery += ` AND (receipt_no LIKE ? OR total LIKE ? ) `;
+      queryValues.push(`%${req.search}%`);
+      queryValues.push(`%${req.search}%`);
+    }
+    if (req.status.length > 0) {
+      searchQuery += ` AND status = ? `;
+      queryValues.push(req.status); 
+    }
+    if (req.date.length > 0) {
+      searchQuery += ` AND (created_at > ? AND created_at < ? ) `;
+      queryValues.push(filteredDates.startDate); 
+      queryValues.push(filteredDates.endDate); 
+    }
+    queryValues.push(req.limit);
+    queryValues.push(offset); 
+
 
     const rows = await db.query(
       `SELECT * 
       FROM sales 
-      where  company_id = '${company_id}'
+      where  
+      company_id = '${company_id}' ${searchQuery}
       ORDER BY id DESC  
       LIMIT ? OFFSET ? `,
-      [limit, offset]
+      queryValues
     );
 
     const [countRow] = await db.query(
-      `SELECT COUNT(*) as total FROM invoices where company_id = '${company_id}'`
+      `SELECT COUNT(*) as total FROM sales where company_id = '${company_id}'`
     );
+    const stats = await db.query(`SELECT DATE_FORMAT(created_at, '%Y-%m') as sort_key,
+      DATE_FORMAT(created_at, '%b') as label, SUM(total) as value
+      FROM sales
+      WHERE created_at >= ?
+      GROUP BY sort_key, label ORDER BY sort_key ASC`, [filteredDates.startDate]);
 
     const output  = {
       data: rows,
+      stats:stats,
       total: countRow.total,
-      page,
-      limit,
-      totalPages: Math.ceil(countRow.total / limit),
+      page:req.page,
+      limit:req.limit,
+      totalPages: Math.ceil(countRow.total / req.limit),
     };
   
 
@@ -554,34 +582,10 @@ class PosRepository extends BaseModel<any> {
   //XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX pos controller
   //filter today/7days/30days/90days/custom customFrom 2026-08-08 customTo 2026-08-15
 
-  const now = new Date();
-  let startDate = new Date();
-  let endDate = new Date();
+  const filteredDate = filterDates(filter, customFrom, customTo);
+  let startDate = filteredDate?.startDate;
+  let endDate = filteredDate?.endDate;
 
-  // 1. Calculate Date Range
-  switch (filter) {
-    case 'today':
-      startDate.setHours(0, 0, 0, 0);
-      endDate.setHours(23, 59, 59, 999);
-      break;
-    case '7days':
-      startDate.setDate(now.getDate() - 7);
-      break;
-    case '30days':
-      startDate.setDate(now.getDate() - 30);
-      break;
-    case '90days':
-      startDate.setDate(now.getDate() - 90);
-      break;
-    case 'custom':
-      if (!customFrom || !customTo) {
-        throw new Error("Custom date filter requires both 'customFrom' and 'customTo'.");
-      }
-      startDate = new Date(customFrom);
-      endDate = new Date(customTo);
-      endDate.setHours(23, 59, 59, 999);
-      break;
-  }
 
   // 2. Fetch raw sales from your DB
   // EXAMPLE ORM QUERY (e.g. Prisma/Drizzle):

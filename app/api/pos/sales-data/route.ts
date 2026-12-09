@@ -1,7 +1,7 @@
 import { posController } from "@/engine/modules/pos/pos.controller";
 import { fail, ok } from "@/engine/core/http/responses";
 import { NextRequest, NextResponse } from 'next/server';
-import { DateFilterType } from "@/engine/types/sales";
+import { DateFilterType } from "@/engine/types/analytics";
 
 export async function GET(request: NextRequest) { 
   const searchParams = request.nextUrl.searchParams;

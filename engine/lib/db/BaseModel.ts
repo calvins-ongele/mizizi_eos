@@ -1,5 +1,6 @@
 // engine/core/db/BaseModel.ts
 import { db } from "@/engine/lib/db/mysql.client";
+import { headers } from "next/headers";
 
 export abstract class BaseModel<T> {
   protected abstract table: string;
@@ -69,11 +70,44 @@ export abstract class BaseModel<T> {
     return db.insert(this.table, values);
   }
 
-  update(values: Record<string, any>, where: string, params: any[]) {
-    return db.update(this.table, values, where, params);
+  update(values: Record<string, any>, where: string, params: any[], overrideTable = '') {
+    let table = this.table;
+    if (overrideTable.length > 0) table = overrideTable;
+    return db.update(table, values, where, params);
   }
 
-  delete(where: string, params: any[]) {
-    return db.delete(this.table, where, params);
+  delete(where: string, params: any[], overrideTable = '') {
+    let table = this.table;
+    if (overrideTable.length > 0) table = overrideTable;
+    return db.delete(table, where, params);
   }
+  async logAction(user_id: number|string,action: string, details: string,company_id?: string) {
+    const headersList = await headers();
+    const forwardedFor = headersList.get("x-forwarded-for");
+    const ip = forwardedFor ? forwardedFor.split(",")[0].trim() : headersList.get("x-real-ip") || 'Unknown';
+    const agent = headersList.get("user-agent") ?? 'Unknown';
+
+    db.insert("activity_logs", {
+      user_id,
+      action,
+      details,
+      user_ip:ip,
+      user_agent:agent,
+      company_id 
+    });
+  }
+
+  async saveCustomer(company_id:string, name:string, phone:string, email:string, address = '' ) {
+    const [exists] = await db.query('select * from customers where company_id = ? and (email = ? OR phone = ?)', [company_id, email, phone]);
+    if (exists) return exists.id;
+
+    const user = await db.insert('customers', {
+      name,email, phone, address,company_id
+    });
+
+    return user.id;
+  }
+
+
+
 }
