@@ -2094,6 +2094,6 @@ ul.user-messages li .delivery-details p {
 }
 @media (max-width: 991.98px) {
     .auth-box {
-        background: #fff;
+        background:  var(--bs-body-bg);
     }
 }

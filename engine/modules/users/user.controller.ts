@@ -9,7 +9,10 @@ import { userService } from "./user.service";
 import { requireAuth, requireAdmin } from "@/engine/core/http/auth-guard";
 import { userRepository } from "./user.repository"; 
 import { NewTeams } from "@/engine/core/validation/schemas/teams.schema";
-
+import { extractClientIp, extractLocation, parseUserAgent } from "@/engine/utils/helpers";
+import { NextRequest } from "next/server";
+import { sha256Hex } from "@/engine/utils/crypto";
+ 
 export const userController = { 
   async register(req: Request) {
     const auth = await requireAuth(req);
@@ -27,16 +30,24 @@ export const userController = {
     return created(result);
   },
 
-  async login<T = any>(req: Request) { 
+  async login<T = any>(req: NextRequest) { 
     const body = await valid.schema(LoginSchema, await req.json());
-    return userService.login(body) as T;
+    //return userService.login(body) as T;
     const result = await userService.login(body);
-    return ok(result);
+    //login is successful, record the device
+    const ua = req.headers.get('user-agent') || '';
+    const parsedAgent:UserAgentParsedData = parseUserAgent(ua);
+    const ipAddress = extractClientIp(req);
+    const location = extractLocation(req, ipAddress);
+    const tokenHash = sha256Hex(result.token); 
+    //fire & forget
+    userRepository.recordUserDeviceLogin(parsedAgent, ipAddress, location, tokenHash, result.user.id, ua);
+    return result;
   },
 
-  async me(req: Request) {
-    const auth = await requireAuth(req);
-    const user = await userRepository.findUser(`${auth.id ?? ''}`, auth.user_company_id??''); 
+  async me(req: Request) { 
+    const context = await userRepository.getAuthenticatedContext(req);
+    const user = await userRepository.findUser(`${context.userId ?? ''}`, context.user_company_id??''); 
     const role = await userRepository.findRole(Number(user!.role_id)); 
 
     return ok({ 

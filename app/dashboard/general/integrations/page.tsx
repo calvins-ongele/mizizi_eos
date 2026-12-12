@@ -1,6 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Swal from 'sweetalert2';
+import OverlayScrollbarsInit from "@/app/components/customscrollbar";
+import { 
+  BootstrapBundle, 
+  CustomMin, 
+  JqueryMin, 
+  MomentMin, 
+} from "@/app/components/JsClients"
 
 /* ============================================================================
    TYPES (ALIGNED WITH ADMIN BLUEPRINT API)
@@ -232,8 +240,17 @@ export default function UserIntegrationsPage() {
     }
   };
 
-  const handleDisconnect = async (tpl: PublishedIntegrationTemplate) => {
-    if (!window.confirm(`Disconnect ${tpl.name} and clear your saved API keys?`)) return;
+  const handleDisconnect = async (tpl: PublishedIntegrationTemplate) => { 
+    const swal = await Swal.fire({
+      text: `Disconnect ${tpl.name} and clear your saved API keys?`,
+      icon:"warning",
+      showCancelButton: true,
+      confirmButtonColor: "#3085d6",
+      cancelButtonColor: "#d33",
+      confirmButtonText: "Yes, Continue!"
+    });
+
+    if (!swal.isConfirmed) return;
 
     try {
       await sendUserMutation({
@@ -299,6 +316,7 @@ export default function UserIntegrationsPage() {
     categories.find((c) => c.id === catId)?.name || 'General';
 
   return (
+    <>
     <div className="container-fluid p-4 p-md-5 min-vh-100 bg-canvas text-light">
       {/* Feedback Toast */}
       {toastMsg && (
@@ -528,7 +546,7 @@ export default function UserIntegrationsPage() {
                     <button
                       type="button"
                       onClick={() => openConfigureModal(item)}
-                      className="btn btn-dark-outline w-100 py-2 fw-medium"
+                      className="btn btn-outline-primary w-100 py-2 fw-medium"
                     >
                       <i className="bi bi-plus-lg me-2 text-lime" />
                       Connect
@@ -587,12 +605,7 @@ export default function UserIntegrationsPage() {
                 <div className="d-flex align-items-center gap-3">
                   <div
                     className="rounded-3 d-flex align-items-center justify-content-center"
-                    style={{
-                      width: 38,
-                      height: 38,
-                      backgroundColor: 'rgba(255,255,255,0.05)',
-                    }}
-                  >
+                    style={{ width: 38, height: 38, backgroundColor: 'rgba(255,255,255,0.05)', }} >
                     <i
                       className={`bi ${configModal.template.icon || 'bi-plug-fill'} fs-5`}
                       style={{ color: configModal.template.iconColor || '#b4f736' }}
@@ -634,7 +647,7 @@ export default function UserIntegrationsPage() {
                           {field.required && <span className="text-danger">*</span>}
                         </label>
                         <code className="text-muted-slate" style={{ fontSize: '0.7rem' }}>
-                          {field.key}
+                          {field.key.replaceAll('_', ' ')}
                         </code>
                       </div>
 
@@ -703,7 +716,7 @@ export default function UserIntegrationsPage() {
                                 },
                               }))
                             }
-                            className="btn btn-dark-outline px-3"
+                            className="btn btn-outline-secondary px-3"
                             title={isRevealed ? 'Hide secret' : 'Reveal secret'}
                           >
                             <i className={`bi ${isRevealed ? 'bi-eye-slash' : 'bi-eye'}`} />
@@ -837,5 +850,13 @@ export default function UserIntegrationsPage() {
         </div>
       )}
     </div>
+    
+          
+            <JqueryMin />
+            <BootstrapBundle />
+            <MomentMin />
+            <OverlayScrollbarsInit /> 
+            <CustomMin />
+            </>
   );
 }

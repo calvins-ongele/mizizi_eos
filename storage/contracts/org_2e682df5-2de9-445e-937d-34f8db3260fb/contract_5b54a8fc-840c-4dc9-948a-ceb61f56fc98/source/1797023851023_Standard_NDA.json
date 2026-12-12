@@ -1,0 +1,8 @@
+{
+  "templateUuid": "5fbc4304-724c-4d7a-bbc8-57d03a33efa1",
+  "variables": {
+    "company_name": "Comp",
+    "employee_name": "Joh ash",
+    "probation_period": 4
+  }
+}

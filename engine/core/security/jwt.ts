@@ -8,11 +8,12 @@ export interface JwtPayload {
   id: number | string; 
   email?: string;
   role?: string;
-  user_company_id?: string;
+  user_company_id?: string; 
+  token?:string;
   [key: string]: any;
 } 
 
-export function signToken(payload: JwtPayload, expires = "12h") {
+export function signToken(payload: JwtPayload, expires = `${process.env.JWT_TOKEN_EXPIRES_IN??3}h`) {
   
   return jwt.sign(payload, ACCESS_SECRET, { expiresIn: expires });
 }

@@ -3,6 +3,7 @@ import { BaseModel } from "@/engine/lib/db/BaseModel";
 import { User } from "./user.types"; 
 import { db } from "@/engine/lib/db/mysql.client";
 import { hashPassword, verifyPassword } from "@/engine/core/security/hash";
+import { addHours } from "@/engine/utils/dates";
 
 class UserRepository extends BaseModel<User> {
   protected table = "users";
@@ -282,6 +283,36 @@ class UserRepository extends BaseModel<User> {
     return output;
 
   }
+
+  async recordUserDeviceLogin(parsedAgent:UserAgentParsedData, ipAddress:string, location:string, tokenHash:string, userId:number|string, ua:string) {
+
+    try {
+      await db.insert('user_devices',{
+        user_id:userId,	
+        session_token_hash:tokenHash,	
+        device_name:parsedAgent.deviceName,	
+        browser:parsedAgent.browser,	
+        os: parsedAgent.os,	
+        device_type:parsedAgent.deviceType,	
+        ip_address:ipAddress,	
+        location:location,	
+        user_agent:ua	,
+        expires_in: addHours(new Date(), Number(process.env.JWT_TOKEN_EXPIRES_IN??'3') ).toISOString() 
+      });
+    } catch(e){}
+
+  }
+
+
+
+
+
+
+
+
+
+
+
 
  
 

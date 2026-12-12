@@ -6,10 +6,7 @@ import { parseId } from "@/engine/core/http/params";
 
 
 
-export async function GET(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     //const { id } = await params; //
     const { id } = await getParams(params);

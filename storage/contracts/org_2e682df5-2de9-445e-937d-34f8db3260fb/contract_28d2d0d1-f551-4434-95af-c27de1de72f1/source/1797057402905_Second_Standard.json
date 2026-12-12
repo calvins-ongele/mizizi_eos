@@ -1,0 +1,9 @@
+{
+  "templateUuid": "20f917c7-fa17-492d-9576-e3deb874009b",
+  "variables": {
+    "company_name": "Company XYZ LTD",
+    "employee_name": "Jane Doe",
+    "probation_period": 2,
+    "l": "xy"
+  }
+}

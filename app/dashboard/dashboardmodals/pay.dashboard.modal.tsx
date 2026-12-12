@@ -2,8 +2,7 @@
 import  { MiniLoading } from "@/app/components/Loading"; 
 import { getCookies, setCookies } from "@/app/lib/manageCookies";
 import { useState, useRef, useEffect } from "react";
-import { loadScript } from "@paypal/paypal-js";
-import { ppid } from "process";
+import { loadScript } from "@paypal/paypal-js"; 
 
 interface PPButtons {
   clientId:string, 
@@ -24,7 +23,7 @@ export function PayPalButon( {
     let cancelled = false;
     let buttons:any = null;
 
-    async function initPaypal() {
+    async function initializePayPal() {
       try {
         const pp = await loadScript({
           clientId:clientId,
@@ -40,8 +39,8 @@ export function PayPalButon( {
 
         buttons = pp.Buttons({
           style:{layout:"vertical", color:'gold', shape:'rect', label:'paypal'},
-          createOrder: async()=>{
-            const response = await fetch('/api/orders', {
+          createOrder: async()=>{ 
+            const response = await fetch('/api/webhooks/paypal/create-order', {
               method:"POST",headers:{ "Content-Type":"application/json" },
               body:JSON.stringify({amount:amount, currency:currency})
             });
@@ -82,7 +81,7 @@ export function PayPalButon( {
       }
     }
 
-    initPayPal();
+    initializePayPal();
     return () => {
       cancelled = true;
       buttons?.close.catch(console.error);

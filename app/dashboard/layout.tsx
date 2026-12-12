@@ -6,7 +6,7 @@ import { getSuspendedOrders } from "../lib/getOrders";
 
 const comp = await getCompany();
 export const metadata = {
-  title: `Dashboard | ${comp.name} `,
+  title: `Dashboard | ${comp?.name ?? ''} `,
 };
 
 export default async function DashboardLayout({ children, }: { children: React.ReactNode; }) {
@@ -43,7 +43,7 @@ export default async function DashboardLayout({ children, }: { children: React.R
             {/* <!-- App footer starts --> */}
             
             <div className="d-none" style={{position:"fixed", bottom:0, width:"100%", opacity:"1", padding:"10px 0", textAlign:"center", background:"var(--bs-secondary-bg)"}}>
-              <span className="small">© {comp.name} {new Date().getFullYear()}</span>
+              <span className="small">© {comp?.name ?? ''} {new Date().getFullYear()}</span>
             </div>
             {/* <!-- App footer ends --> */}
           </div>

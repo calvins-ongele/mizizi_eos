@@ -1,8 +1,7 @@
 import nodemailer, { Transporter } from "nodemailer"; 
 import { EmailOptions, toNodemailerAttachments, toSendGridAttachments } from "./email.types"; 
 import { Resend } from 'resend';  
-import sgMail from "@sendgrid/mail";
-import { renderToStaticMarkup } from "react-dom/server";
+import sgMail from "@sendgrid/mail"; 
 
 let transporter: Transporter | null = null;
 
@@ -30,10 +29,8 @@ function getTransporter(): Transporter {
  */
 export async function sendMailNodemailer(options: EmailOptions) {
   const transport = getTransporter();
-
-  if (process.env.NODE_ENV == "production") {
-
-  const info = transport.sendMail({
+ 
+  const info = await transport.sendMail({
     from: options.from,
     to: options.to,
     subject: options.subject,
@@ -45,11 +42,15 @@ export async function sendMailNodemailer(options: EmailOptions) {
   if (process.env.NODE_ENV !== "production") {
     console.log("Email sent:");
  
-  }
-
-  return info;
- }
- return null;
+  } 
+ 
+  return Response.json({
+    success: true,
+    data: {
+      id: info?.id ?? '',
+      message: "Email submitted successfully."
+    }
+  });
 }
  
 
@@ -74,7 +75,7 @@ export async function sendMailResend(options: EmailOptions, apiKey?: string ): P
       return Response.json(
         {
           success: false,
-          error: {
+          data: {
             message: "Resend API key is missing."
           }
         },
@@ -98,7 +99,7 @@ export async function sendMailResend(options: EmailOptions, apiKey?: string ): P
       return Response.json(
         {
           success: false,
-          error: {
+          data: {
             name: error.name,
             message: error.message,
           }
@@ -124,7 +125,7 @@ export async function sendMailResend(options: EmailOptions, apiKey?: string ): P
     return Response.json(
       {
         success: false,
-        error: {
+        data: {
           message
         }
       },
@@ -165,7 +166,7 @@ export async function sendMailSendGrid(options: EmailOptions, apiKey?: string): 
       return Response.json(
         {
           success: false,
-          error: {
+          data: {
             message: "SendGrid API key is missing."
           }
         },
@@ -173,16 +174,16 @@ export async function sendMailSendGrid(options: EmailOptions, apiKey?: string): 
       );
     }
 
-    sgMail.setApiKey(key); 
-    const html = options.html ?? (options.react ? renderToStaticMarkup(options.react) : undefined);
+    sgMail.setApiKey(key);  
 
-    if (!html && !options.text) {
+    if (!options.html && !options.text) {
       return Response.json(
         {
           success: false,
-          error: {
+          data: {
             message: "Email must contain HTML, React or text content."
           }
+          
         },
         { status: 400 }
       );
@@ -197,7 +198,7 @@ export async function sendMailSendGrid(options: EmailOptions, apiKey?: string): 
       to: options.to,
       subject: options.subject,
       text: options.text ?? '',
-      html,
+      html:options.html,
       attachments,
     });
 
@@ -207,6 +208,7 @@ export async function sendMailSendGrid(options: EmailOptions, apiKey?: string): 
         message: "Email submitted successfully.",
         statusCode: result.statusCode,
         messageId: result.headers?.["x-message-id"] ?? null,
+        
       }
     });
 
@@ -222,7 +224,7 @@ export async function sendMailSendGrid(options: EmailOptions, apiKey?: string): 
     return Response.json(
       {
         success: false,
-        error: {
+        data: {
           message: error.message ?? "SendGrid email sending failed.",
           details: error.response?.body ?? null,
         }

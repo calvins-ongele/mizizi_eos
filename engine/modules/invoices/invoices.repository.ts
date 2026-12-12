@@ -201,11 +201,10 @@ async fetchCustomers(company_id?:string, page = 1, limit = 10) {
 
     //sender
     const [sender] = await db.query("SELECT * FROM users WHERE id = ?", [data.user_id]);
-    
+     
     const pdfData = await this.generatePDFData({uid:data.form.uid});
     const pdfBuffer = Buffer.from(pdfData);
-    //send the admin an email
-    const body = await INVOICE_TEMP(data.form.name.split(" ")[0], sender.name);
+    //send the admin an email 
     const options: EmailOptions = { 
       to: data.form.email,
       subject: "Invoice Received",

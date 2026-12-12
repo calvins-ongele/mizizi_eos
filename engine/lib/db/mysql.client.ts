@@ -1,5 +1,11 @@
-// engine/lib/db/db.ts
-import mysql from "mysql2/promise";
+// engine/lib/db/mysql.client.ts 
+import mysql, { PoolConnection } from "mysql2/promise";
+
+export interface TxClient {
+  query: <T = any>(sql: string, params?: any[]) => Promise<T>;
+  insert: <T = any>(table: string, values: Record<string, any>) => Promise<T & { id: number }>;
+  update: (table: string, values: Record<string, any>, where: string, params?: any[]) => Promise<boolean>;
+}
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST!,
@@ -61,6 +67,41 @@ async function remove(table: string, where: string, params: any[] = []) {
   return true;
 }
 
+async function transaction<T>(callback: (tx: TxClient) => Promise<T>): Promise<T> {
+  const conn: PoolConnection = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+
+    const tx: TxClient = {
+      async query<R = any>(sql: string, params: any[] = []) {
+        const [rows] = await conn.query(sql, params);
+        return rows as R;
+      },
+      async insert<R = any>(table: string, values: Record<string, any>) {
+        const cols = Object.keys(values);
+        const placeholders = cols.map(() => "?").join(",");
+        const sql = `INSERT INTO ${table} (${cols.join(",")}) VALUES (${placeholders})`;
+        const [result]: any = await conn.query(sql, Object.values(values));
+        return { id: result.insertId, ...values } as R & { id: number };
+      },
+      async update(table: string, values: Record<string, any>, where: string, params: any[] = []) {
+        const sets = Object.keys(values).map((c) => `${c} = ?`).join(", ");
+        const sql = `UPDATE ${table} SET ${sets} WHERE ${where}`;
+        await conn.query(sql, [...Object.values(values), ...params]);
+        return true;
+      },
+    };
+
+    const result = await callback(tx);
+    await conn.commit();
+    return result;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
 
 async function organizationData({id = 0, uuid = ''}):Promise<OrganizationType>  {
     const [orgData] = await db.query(`SELECT * FROM organizations where uuid = ? OR id = ?`, [uuid, id] );
@@ -100,6 +141,7 @@ export const db = {
   insert,
   update,
   delete: remove,
+  transaction,
   organizationData,
   adminId
 };

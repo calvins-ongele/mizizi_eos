@@ -54,7 +54,7 @@ export default function DefinitionsClient() {
       <div className="row">
         <div className="col-md-1 mb-3"></div>
 
-        <div className="col-md-10 mb-3">
+        <div className="col-md-12 mb-3">
 
           <div className="mb-4"> 
             <form >
@@ -71,7 +71,7 @@ export default function DefinitionsClient() {
             </form>
           </div>
 
-          <div className="card">
+          <div className="cardx">
             <div className="card-body">
               <div className="table-outer">
                 <table className="table table-striped">

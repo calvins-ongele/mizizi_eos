@@ -22,12 +22,13 @@ export async function requireAuth(req: Request) {
 
   if (!token) {
     throw new AuthError("Missing auth token");
-  }
+  } 
 
   const user = verifyToken(token);
   if (!user) {  
     throw new AuthError("Invalid or expired token. Please login again");
   }
+  user.token = token;
 
   return user;
 }

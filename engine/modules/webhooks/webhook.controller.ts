@@ -86,7 +86,23 @@ export const webhookController = {
         } 
         );
 
-    }
+    },
+
+    async createPaypalOrder(req:Request) {
+        const auth = await webhookRepository.getAuthenticatedContext(req);   
+        const form = await req.json();
+        if (!Number.isNaN(Number(form.amount))) return fail("Please enter a valid amount");
+
+        const [orgKeys] = await webhookRepository.fetchKeys(auth.user_company_id, 'PayPal'); 
+        if (orgKeys && (orgKeys.api_keys.length > 0)) {  
+          //{paypal_client_id":"fdfd","paypal_username":"fdfd","paypal_password":"sdsdsd"}
+          const ppKeys:{paypal_client_id?:string, paypal_username?:string, paypal_password?:string} = JSON.parse(orgKeys.api_keys) as {paypal_client_id?:string, paypal_username?:string, paypal_password?:string};  
+          const pp = new PayPal(ppKeys.paypal_client_id??'', ppKeys.paypal_password??'');
+          const result = await pp.createOrder( Number(form.amount) );
+          return ok(result);
+        }
+
+    } 
 
 
 };

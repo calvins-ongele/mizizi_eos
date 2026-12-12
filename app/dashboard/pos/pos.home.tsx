@@ -642,7 +642,7 @@ export default function POSDashboardPage() {
           <button className="action-btn" onClick={
             ()=> printInvoice()
             }><i className="bi bi-printer"></i> Print Invoice</button>
-          <button onClick={()=>window.location.href="/dashboard/products/definitions/"} className="action-btn"><i className="bi bi-tag"></i> Price Change</button>
+          <button onClick={()=>window.location.href="/dashboard/pos/products/definitions/"} className="action-btn"><i className="bi bi-tag"></i> Price Change</button>
           <button className="action-btn"><i className="bi bi-percent text"></i> Discount</button>
           <button className="action-btn" onClick={suspendSale} ><i className="bi bi-pause"></i> Suspend Sale</button>
           <button className="action-btn btn-danger" onClick={voidSale}><i className="bi bi-x"></i> Clear / Void</button>

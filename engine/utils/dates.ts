@@ -135,3 +135,34 @@ export function formatYmdHis(date = new Date()):string {
   const s = pad(date.getSeconds());
   return `${Y}${m}${d}${H}${i}${s}`;
 }
+export function formatSignedInDate(dateInput:Date|string):string {
+  return new Date(dateInput).toLocaleDateString('en-US',  {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
+}
+
+export function formatRelativeTime(dateInput:Date|string):string {
+  const date = new Date(dateInput);
+  const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+
+  if (diffSec < 60) return 'Just now';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 60) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 60) return `${days} day${days === 1 ? '' : 's'} ago`;
+ 
+  return formatSignedInDate(date);
+ 
+}
+export function formatUtcTimestamp(dateInput: Date | string): string {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput + "Z");
+  return d.toISOString(); // Always canonical e.g. "2026-12-11T18:30:05.123Z"
+}
+
+export function toMysqlUtc(date: Date): string {
+  return date.toISOString().replace("T", " ").replace("Z", "");
+}

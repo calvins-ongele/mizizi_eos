@@ -5,6 +5,7 @@ import 'animate.css/animate.min.css';
 import "./globals.css"; 
 import 'bootstrap/dist/css/bootstrap.min.css';
 import { Toaster } from "react-hot-toast";
+import { AuthSync } from "./dashboard/components/AuthSync";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -49,7 +50,7 @@ export default function RootLayout({
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         {children}
-
+          <AuthSync />
          <Toaster /> 
       </body>
 

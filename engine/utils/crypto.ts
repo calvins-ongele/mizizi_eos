@@ -58,4 +58,7 @@ export function generateStrongTempPassword( length = 12 ): string {
 export function rand(min: number = 10, max: number = 1000):number {
  return Math.floor(Math.random() * (max - min + 1)) + min;
 }
- 
+  
+export function sha256Hex(input: string): string {
+  return crypto.createHash("sha256").update(input, "utf8").digest("hex");
+}

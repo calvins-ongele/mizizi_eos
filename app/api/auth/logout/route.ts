@@ -1,14 +1,11 @@
-import { cookies } from "next/headers";
+import { fail } from "@/engine/core/http/responses";
+import { generaSettingsController } from "@/engine/modules/general/general.controller";
+import { NextRequest } from "next/server";
 
-export async function POST() {
-  // Remove cookie by setting it expired
-  (await cookies()).set("token", "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-  });
-
-  return Response.json({ success: true });
+export async function POST(req:NextRequest) {  
+  try {
+    return await generaSettingsController.logoutAndRemoveDevices(req);
+  } catch(e) {
+    return fail(e);
+  }
 }

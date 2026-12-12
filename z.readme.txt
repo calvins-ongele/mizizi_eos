@@ -1,0 +1,5 @@
+1. Install libre office -> have suffice.exe in environment path
+2. run a cleaner "DELETE FROM contract_documents WHERE active_version_id IS NULL"
+3. background worker http://localhost:3000/api/contracts/worker
+32:e7:f6:c9:04:a0
+34:cf:f6:ee:10:ab this

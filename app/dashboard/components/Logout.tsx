@@ -1,19 +1,27 @@
 "use client";
 
 
-  async function handleLogout(e:any) {
-    e.preventDefault();
-    await fetch("/api/auth/logout", { method: "POST" });
+  export function BroadCastAndLocate() { 
+    //notify all open tabs
+    const authChannel = new BroadcastChannel('auth_channel');
+    authChannel.postMessage('LOGOUT');
+    authChannel.close(); 
     window.location.href = "/";
   }
+  async function handleLogout(e:any, devices = '') {
+    e.preventDefault();
+    await fetch("/api/auth/logout", { method: "POST", body:JSON.stringify({
+      devices
+    }) });
+    BroadCastAndLocate();
 
-export function LogoutButton() { 
+  }
 
-  
+export function LogoutButton() {  
 
   return ( 
     <a
-      href="/logout" onClick={handleLogout}
+      href="/logout" onClick={(e)=> { handleLogout(e); return false;}}
       className="btn btn-primary d-flex align-items-center justify-content-center"
     >
       <i className="bi bi-box-arrow-right me-2"></i>Logout
@@ -24,7 +32,8 @@ export function LogoutButton() {
 export function IconLogoutBtn() {
   return (
     <a
-        href="/logout" onClick={handleLogout}
+        href="/dashboard/profile/logout?devices=all" 
+        // onClick={(e)=> { handleLogout(e, 'all'); return false;}}
         className="settings-icon"
         data-bs-toggle="tooltip"
         data-bs-placement="top"

@@ -46,6 +46,8 @@ export class PayPal {
             },
         });
 
+        console.log(body);
+
         return body;
     }
 

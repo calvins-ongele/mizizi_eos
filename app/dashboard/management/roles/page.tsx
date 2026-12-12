@@ -317,9 +317,9 @@ export default function RolesPermissionsPage() {
                   key={perm.id}
                   onClick={() => togglePermission(perm.id)}
                   className={`p-3 d-flex justify-content-between align-items-center ${
-                    perm.enabled ? 'app-card-active' : 'app-card'
+                    perm.enabled ? 'app-card-active' : 'app-card border'
                   }`}
-                  style={{ cursor: 'pointer' }}
+                  style={{ cursor: 'pointer',  }}
                 >
                   <div>
                     <div className="fw-bold small mb-1">{perm.name}</div>
@@ -333,7 +333,7 @@ export default function RolesPermissionsPage() {
                     style={{
                       width: 24,
                       height: 24,
-                      backgroundColor: perm.enabled ? '#16a34a' : '#1e293b',
+                      backgroundColor: perm.enabled ? '#16a34a' : '#1462e0',
                     }}
                   >
                     {perm.enabled && <i className="bi bi-check text-white small" />}

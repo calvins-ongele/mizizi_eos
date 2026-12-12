@@ -2,6 +2,7 @@
 @import url("bootstrap.css");
 @import url("main.min.css");
 @import url("react-big-calendar/lib/css/react-big-calendar.css");
+/**@import url("tailwindcss"); uninstall**/
  
             
 * { 
@@ -864,13 +865,13 @@
 }
 
 .app-card {
-  background-color: var(--bg-card);
+  background-color: transparent;/** var(--bg-card);*/
   border: 1px solid var(--border-subtle);
   border-radius: 0.85rem;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 .app-card-active {
-  background-color: rgba(180, 247, 54, 0.05);
+  background-color: var(--bs-primary);
   border: 1px solid var(--border-lime);
   border-radius: 0.85rem;
 }
