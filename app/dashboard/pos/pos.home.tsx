@@ -481,7 +481,7 @@ export default function POSDashboardPage() {
       {/* HEADER */}
       <div className="d-flex justify-content-between align-items-start mb-n4">
         <div className="d-flex gap-3">
-          <strong>🤖 MiziziPOS</strong>
+          <strong><i className="bi bi-robot text-primary"></i> MiziziPOS</strong>
           <div className="small lh-sm d-flex mt-1 gap-2">
             <div>Cashier: <strong>{data.data.name}</strong></div>
             <div>Drawer ID: <strong>8341</strong></div>
@@ -551,19 +551,19 @@ export default function POSDashboardPage() {
           {/* ITEM CONTROLS */}
           <div className="d-flex gap-2 mb-2 " >
             <button className="pos-btn" onClick={() => moveSelection("up")}>
-              ⬆ Up
+              Up <i className="bi bi-arrow-up"  />
             </button>
             <button className="pos-btn" onClick={() => moveSelection("down")}>
-              ⬇ Down
+              Down <i className="bi bi-arrow-down"  />
             </button>
             <button className="pos-btn" onClick={() => changeQty(-1)}>
-              Qty -
+              Qty <i className="bi bi-dash"/>
             </button>
             <button className="pos-btn" onClick={() => changeQty(1)}>
-              Qty +
+              Qty <i className="bi bi-plus-lg"/>
             </button>
             <button className="pos-btn btn-danger" onClick={removeItem}>
-              ✖ Remove
+              Remove <i className="bi bi-x"  />
             </button>
           </div>
         </div>
@@ -638,7 +638,7 @@ export default function POSDashboardPage() {
         {/* ACTIONS */}
         <div className="d-grid gap-1" style={{ width: 240 }}>
           <button className="action-btn btn-success" onClick={()=>saveAndPay()}><i className="bi bi-cash"></i> Pay</button>
-          {/* <button className="action-btn">🔍 Product Search</button> */}
+          {/* <button className="action-btn"> Product Search</button> */}
           <button className="action-btn" onClick={
             ()=> printInvoice()
             }><i className="bi bi-printer"></i> Print Invoice</button>

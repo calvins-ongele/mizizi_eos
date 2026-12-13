@@ -8,7 +8,11 @@ import {
   DispatchContractSchema,
   VerifySigningOtpSchema,
   SubmitSignatureSchema,
-} from "@/engine/core/validation/contract/schemas/signing.schema";
+  VoidContractSchema,
+  DeclineContractSchema,
+  UpdateAssuranceSchema,
+} from "@/engine/core/validation/schemas/contract/signing.schema";
+import { contractMailerService } from "./services/contract-mailer.service";
 
 const storageService = new ContractStorageService();
 
@@ -78,9 +82,7 @@ export class ContractSigningController {
         return fail(parsed.error.issues.map((e) => e.message).join("; "));
       }
 
-      const origin =
-        process.env.NEXT_PUBLIC_APP_URL ||
-        `${req.nextUrl.protocol}//${req.nextUrl.host}`;
+      const origin = process.env.NEXT_PUBLIC_APP_URL || `${req.nextUrl.protocol}//${req.nextUrl.host}`;
 
       const meta = extractClientMeta(req);
       const result = await contractSigningRepository.dispatchForSigning(
@@ -95,10 +97,26 @@ export class ContractSigningController {
         origin
       );
 
-      // Hook: Dispatch emails via your Resend / PHPMailer email service here
-      // for (const inv of result.invitations) { await sendContractInviteEmail(inv); }
-
-      return ok(result);
+      // Hook: Dispatch emails  
+      const emailErrors: string[] = [];
+      for (const inv of result.invitations) {
+        try {
+          await contractMailerService.sendSigningInvitation({
+            orgUuid: ctx.organizationUuid,
+            toEmail: inv.email,
+            recipientName: inv.fullName,
+            contractTitle: result.title,
+            referenceNumber: result.referenceNumber,
+            signingUrl: inv.signingUrl,
+            expiresAtUtc: inv.expiresAtUtc,
+            customMessage: parsed.data.customMessage,
+          });
+        } catch (mailErr: any) {
+          emailErrors.push(`${inv.email}: ${mailErr.message}`);
+        }
+      }
+      return ok({ ...result, emailErrors });
+ 
     } catch (err: any) {
       return fail(err.message || "Failed to dispatch contract for signing");
     }
@@ -159,12 +177,26 @@ export class ContractSigningController {
     try {
       const otpResult = await contractSigningRepository.issueSessionOtp(rawToken);
 
-      // Hook: Send otpResult.otpCode via Resend / PHPMailer to otpResult.recipientEmail
+      // Hook: Send otpResult.otpCode 
+      const emailErrors: string[] = []; 
+      try {
+        await contractMailerService.sendSigningOtp({
+          orgUuid: otpResult.organizationUuid,
+          toEmail: otpResult.recipientEmail,
+          recipientName: otpResult.recipientName,    
+          otpCode: otpResult.otpCode,
+          expiresInMinutes: otpResult.expiresInMinutes
+        });
+      } catch (mailErr: any) {
+        emailErrors.push(`${otpResult.recipientEmail}: ${mailErr.message}`);
+      }
+  
       // In development, expose debugOtp only when NODE_ENV !== 'production'
       return ok({
         sent: true,
         recipientEmail: otpResult.recipientEmail,
         expiresInMinutes: otpResult.expiresInMinutes,
+        emailErrors,
         ...(process.env.NODE_ENV !== "production" ? { debugOtp: otpResult.otpCode } : {}),
       });
     } catch (err: any) {
@@ -217,6 +249,79 @@ export class ContractSigningController {
       return fail(err.message || "Failed to record electronic signature");
     }
   }
+  /**
+   * POST /api/contracts/sign/[token]/decline
+   */
+  async declineSession(req: NextRequest, rawToken: string) {
+    try {
+      const body = await req.json();
+      const parsed = DeclineContractSchema.safeParse(body);
+      if (!parsed.success) {
+        return fail(parsed.error.issues.map((e) => e.message).join("; "));
+      }
+
+      const meta = extractClientMeta(req);
+      const res = await contractSigningRepository.declineSession(rawToken, parsed.data, meta);
+      return ok(res);
+    } catch (err: any) {
+      return fail(err.message || "Failed to decline contract");
+    }
+  }
+
+  /**
+   * POST /api/contracts/[uuid]/void
+   */
+  async voidContract(req: NextRequest, contractUuid: string) {
+    try {
+      const ctx = await contractSigningRepository.getAuthenticatedContext(req);
+      const body = await req.json();
+      const parsed = VoidContractSchema.safeParse(body);
+      if (!parsed.success) {
+        return fail(parsed.error.issues.map((e) => e.message).join("; "));
+      }
+
+      const meta = extractClientMeta(req);
+      const res = await contractSigningRepository.voidContract(
+        contractUuid,
+        ctx.organizationUuid,
+        {
+          userId: String(ctx.userId),
+          userLabel: ctx.userEmail || String(ctx.userId),
+          ...meta,
+        },
+        parsed.data
+      );
+      return ok(res);
+    } catch (err: any) {
+      return fail(err.message || "Failed to void contract");
+    }
+  }
+
+  async patchAssurance(req:NextRequest, contractUuid:string) {
+    const ctx = await contractSigningRepository.getAuthenticatedContext(req);
+    const body = await req.json();
+    const parsed = UpdateAssuranceSchema.safeParse(body);
+    if (!parsed.success) {
+      return fail(parsed.error.issues.map((e) => e.message).join("; "));
+    }
+
+    const res = await contractSigningRepository.updateContractAssurance(
+      contractUuid,
+      ctx.organizationUuid,
+      { userId: ctx.userId.toString(), userLabel: ctx.userEmail || ctx.userId.toString() },
+      parsed.data
+    );
+    return ok(res);
+  }
+
+
+
+
+
+
+
+  //
+
 }
 
 export const contractSigningController = new ContractSigningController();

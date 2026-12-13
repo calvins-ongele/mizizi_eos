@@ -1,4 +1,4 @@
-import { LoginForm } from "./LoginForm";
+import { LoginForm } from "./components/LoginForm";
 import { JqueryMin } from "./components/JsClients";
 import { getCompany } from "./lib/getCompany";
 import OutsideMainPage from "./page/page";

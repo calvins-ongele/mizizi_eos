@@ -45,9 +45,25 @@ export const SubmitSignatureSchema = z.object({
 
 export const DeclineContractSchema = z.object({
   reason: z.string().trim().min(3, "Please provide a brief reason for declining").max(1000),
+}); 
+export const VoidContractSchema = z.object({
+  reason: z.string().trim().min(5, "Please provide a reason for voiding this contract").max(1000),
+});
+
+export const UpdateAssuranceSchema = z.object({
+  assuranceLevel: z.enum(["standard", "otp", "kyc_id", "pki_certificate", "kyc_and_pki"]),
+  kycProvider: z.string().trim().max(64).nullable().optional(),
+  certProvider: z.string().trim().max(64).nullable().optional(),
+});
+
+export const VerifyKycSessionSchema = z.object({
+  documentType: z.enum(["national_id", "passport", "drivers_license"]).default("national_id"),
+  documentNumber: z.string().trim().min(4, "Enter a valid ID/Passport number").max(64),
 });
 
 export type PlaceContractFieldInput = z.infer<typeof PlaceContractFieldSchema>;
 export type SaveContractFieldsBatchInput = z.infer<typeof SaveContractFieldsBatchSchema>;
 export type DispatchContractInput = z.infer<typeof DispatchContractSchema>;
 export type SubmitSignatureInput = z.infer<typeof SubmitSignatureSchema>;
+export type DeclineContractInput = z.infer<typeof DeclineContractSchema>;
+export type VoidContractInput = z.infer<typeof VoidContractSchema>;

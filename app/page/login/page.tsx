@@ -1,4 +1,4 @@
-import { LoginForm } from "@/app/LoginForm";
+import { LoginForm } from "@/app/components/LoginForm";
 import { JqueryMin } from "@/app/components/JsClients";
 import { getCompany } from "@/app/lib/getCompany";
 const company = await getCompany();  

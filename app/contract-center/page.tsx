@@ -59,7 +59,7 @@ export default function ContractCenterPage() {
   }, [statusFilter]);
 
   const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault(); 
     setCreating(true);
     setError(null);
     try {
@@ -94,6 +94,8 @@ export default function ContractCenterPage() {
   return (
     <div className="container-xl py-4">
       {/* Header */}
+      {(!showCreateModal) && (
+        <>
       <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
         <div>
           <h1 className="h3 fw-bold mb-1">Contract Center</h1>
@@ -250,22 +252,27 @@ export default function ContractCenterPage() {
           </div>
         )}
       </div>
+      </>
+      )}
 
       {/* Create Contract Modal */}
       {showCreateModal && (
         <>
-          <div className="modal-backdrop fade show" />
+          {/* <div className="modal-backdrop fade show" >
           <div className="modal fade show d-block" tabIndex={-1} role="dialog">
-            <div className="modal-dialog modal-lg modal-dialog-centered">
+            <div className="modal-dialog modal-lg modal-dialog-centered"> */}
               <div className="modal-content">
-                <div className="modal-header">
-                  <h5 className="modal-title fw-bold">Create New Contract</h5>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    onClick={() => setShowCreateModal(false)}
-                  />
+                <div className="modal-header mb-3">
+                  <div>
+                    <button
+                      type="button" className="btn btn-outline-secondary"
+                      onClick={() => setShowCreateModal(false)}
+                    ><i className="bi bi-arrow-left"></i> Back </button>
+                  </div>
+                  <h5 className="modal-title fw-bold mx-5">Create New Contract</h5>
+                  
                 </div>
+                {error && <div className="alert alert-danger">{error}</div>}
                 <form onSubmit={handleCreate}>
                   <div className="modal-body">
                     <div className="mb-3">
@@ -358,22 +365,23 @@ export default function ContractCenterPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="modal-footer">
-                    <button
+                  <div className="modal-footer mt-3">
+                    {/* <button
                       type="button"
                       className="btn btn-outline-secondary"
                       onClick={() => setShowCreateModal(false)}
                     >
                       Cancel
-                    </button>
+                    </button> */}
                     <button type="submit" disabled={creating} className="btn btn-primary">
                       {creating ? "Creating..." : "Create Draft"}
                     </button>
                   </div>
                 </form>
               </div>
-            </div>
-          </div>
+            {/* </div>
+          </div> 
+          </div> */}
         </>
       )}
     </div>

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { contractDocumentsRepository } from "./documents.repository";
 import { contractRepository, ActorContext } from "./contracts.center.repository";
-import { CreateTemplateSchema, GenerateFromTemplateSchema } from "@/engine/core/validation/contract/schemas/documents.schema";
+import { CreateTemplateSchema, GenerateFromTemplateSchema } from "@/engine/core/validation/schemas/contract/documents.schema";
 import { ContractStorageService } from "./services/storage.service";
 import { db } from "@/engine/lib/db/mysql.client";
 import { pdf } from "@/engine/core/http/responses";

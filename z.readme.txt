@@ -1,5 +1,19 @@
 1. Install libre office -> have suffice.exe in environment path
 2. run a cleaner "DELETE FROM contract_documents WHERE active_version_id IS NULL"
 3. background worker http://localhost:3000/api/contracts/worker
+3. reminder emails for contracts contracts/services/reminders.service.ts=>runScheduledSweep
+/***
+CONTRACT_CRON_SECRET=replace-with-a-long-random-hex-string
+APP_URL=https://your-domain.com
+
+0 * * * * curl -fsS -X POST "https://your-domain.com/api/contracts/cron/reminders" \
+  -H "Authorization: Bearer YOUR_CONTRACT_CRON_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"signingCooldownHours":48}' >/dev/null 2>&1
+
+***/
+4. 
+
+
 32:e7:f6:c9:04:a0
 34:cf:f6:ee:10:ab this

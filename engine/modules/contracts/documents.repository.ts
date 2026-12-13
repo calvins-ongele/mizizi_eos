@@ -5,7 +5,7 @@ import { db } from "@/engine/lib/db/mysql.client";
 import { ContractStorageService } from "./services/storage.service";
 import { eventLedgerService } from "./services/event-ledger.service";
 import { ActorContext } from "./contracts.center.repository";
-import { CreateTemplateInput, GenerateFromTemplateInput } from "@/engine/core/validation/contract/schemas/documents.schema"
+import { CreateTemplateInput, GenerateFromTemplateInput } from "@/engine/core/validation/schemas/contract/documents.schema"
 import { getContractDocumentQueue } from "@/engine/workers/document-conversion.worker";
 import { processDocumentJob } from "./services/document-processor.service";
 

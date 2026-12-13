@@ -23,15 +23,54 @@ export default function ExternalSigningPortalPage() {
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [consentAccepted, setConsentAccepted] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [completedBanner, setCompletedBanner] = useState<{
-    contractCompleted: boolean;
-    referenceNumber: string;
-  } | null>(null);
+  const [completedBanner, setCompletedBanner] = useState<{ contractCompleted: boolean; referenceNumber: string;} | null>(null);
+  const [showDeclineBox, setShowDeclineBox] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [declining, setDeclining] = useState(false);
+
+  const [docType, setDocType] = useState<"national_id" | "passport" | "drivers_license">("national_id");
+  const [docNumber, setDocNumber] = useState("");
+  const [verifyingKyc, setVerifyingKyc] = useState(false);
+  const [kycAlert, setKycAlert] = useState<{ type: "success" | "danger"; msg: string } | null>(null);
+
+  const assuranceLevel: string = session?.assuranceLevel || session?.contract?.assuranceLevel || "otp";
+  const needsKyc = assuranceLevel === "kyc_id" || assuranceLevel === "kyc_and_pki";
+  const needsCert = assuranceLevel === "pki_certificate" || assuranceLevel === "kyc_and_pki";
+  const kycStatus: string = session?.kycStatus || (needsKyc ? "pending" : "not_required");
+  const isKycSatisfied = !needsKyc || kycStatus === "verified";
 
   // HTML5 Canvas signature pad refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef<boolean>(false);
   const hasDrawnRef = useRef<boolean>(false);
+
+  async function handleVerifyKyc(e: React.FormEvent) {
+  e.preventDefault();
+  setKycAlert(null);
+  setVerifyingKyc(true);
+  try {
+    const res = await fetch(`/api/contracts/sign/${token}/kyc`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        documentType: docType,
+        documentNumber: docNumber.trim(),
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || json.message || "Identity verification failed");
+
+    setKycAlert({
+      type: "success",
+      msg: `Identity verified (Ref: ${json.data?.kycReference || "Verified"}). You may now proceed to sign.`,
+    });
+    await fetchSession();
+  } catch (err: any) {
+    setKycAlert({ type: "danger", msg: err.message });
+  } finally {
+    setVerifyingKyc(false);
+  }
+}
 
   async function fetchSession() {
     if (!token) return;
@@ -81,6 +120,25 @@ export default function ExternalSigningPortalPage() {
       setOtpBusy(false);
     }
   }
+  async function handleDeclineSubmit(e: React.FormEvent) {
+  e.preventDefault();
+  setError(null);
+  setDeclining(true);
+  try {
+    const res = await fetch(`/api/contracts/sign/${token}/decline`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: declineReason }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || json.message || "Failed to decline");
+    await fetchSession();
+  } catch (err: any) {
+    setError(err.message);
+  } finally {
+    setDeclining(false);
+  }
+}
 
   async function handleVerifyOtp(e: React.FormEvent) {
     e.preventDefault();
@@ -234,7 +292,7 @@ export default function ExternalSigningPortalPage() {
   return (
     <div className="min-vh-100 bg-d pb-5">
       {/* Top Bar */}
-      <nav className="navbar navbar-dark bg-dark shadow-sm mb-4">
+      <nav className="navbar navbar-dark bg-primary shadow-sm mb-4">
         <div className="container">
           <span className="navbar-brand fw-bold">
             Secure Contract Execution Portal
@@ -409,6 +467,7 @@ export default function ExternalSigningPortalPage() {
                       </a>
                     </div>
                   ) : (
+                    <>
                     <form onSubmit={handleSubmitSignature}>
                       {/* Custom Text / Checkbox Fields Assigned to This Signer */}
                       {inputFields.length > 0 && (
@@ -511,7 +570,7 @@ export default function ExternalSigningPortalPage() {
                         </div>
                       ) : (
                         <div className="mb-3">
-                          <div className="border rounded bg-x overflow-hidden">
+                          <div className="border rounded bg-light overflow-hidden">
                             <canvas
                               ref={canvasRef}
                               width={420}
@@ -555,14 +614,140 @@ export default function ExternalSigningPortalPage() {
                         </label>
                       </div>
 
+
+                      {needsCert && (
+  <div className="alert alert-info py-2 px-3 small mb-3">
+    <strong>Level 5 Digital Certificate Enabled:</strong> Upon completion, a cryptographic signing
+    certificate record will be bound to this document's SHA-256 fingerprint.
+  </div>
+)}
+
+{needsKyc && (
+  <div className="card border-warning mb-3">
+    <div className="card-header bg-warning-subtle py-2 d-flex justify-content-between align-items-center">
+      <span className="small fw-bold text-dark">Level 4 Identity Verification (KYC)</span>
+      <span
+        className={`badge ${
+          kycStatus === "verified"
+            ? "bg-success"
+            : kycStatus === "failed"
+              ? "bg-danger"
+              : "bg-warning text-dark"
+        }`}
+      >
+        {kycStatus.toUpperCase()}
+      </span>
+    </div>
+
+    <div className="card-body p-3">
+      {kycAlert && (
+        <div className={`alert alert-${kycAlert.type} py-2 small mb-2`}>{kycAlert.msg}</div>
+      )}
+
+      {kycStatus === "verified" ? (
+        <div className="small text-success fw-semibold">
+          <i className="bi bi-check2-square"></i> Identity verified{" "}
+          {session?.kycReference ? (
+            <span className="font-monospace text-muted">({session.kycReference})</span>
+          ) : null}
+        </div>
+      ) : (
+        <form onSubmit={(e) => {return false;}}>
+          <div className="mb-2">
+            <label className="form-label small fw-semibold mb-1">ID Document Type</label>
+            <select
+              className="form-select form-select-sm"
+              value={docType}
+              onChange={(e) => setDocType(e.target.value as any)}
+            >
+              <option value="national_id">National ID</option>
+              <option value="passport">Passport</option>
+              <option value="drivers_license">Driver&apos;s License</option>
+            </select>
+          </div>
+
+          <div className="mb-2">
+            <label className="form-label small fw-semibold mb-1">Document / ID Number</label>
+            <input
+              type="text"
+              required
+              minLength={4}
+              className="form-control form-control-sm font-monospace"
+              placeholder="Enter ID or Passport number"
+              value={docNumber}
+              onChange={(e) => setDocNumber(e.target.value)}
+            />
+          </div>
+
+          <button
+            type="button" onClick={(e)=>{handleVerifyKyc(e)}}
+            className="btn btn-warning btn-sm w-100 fw-semibold"
+            disabled={verifyingKyc || docNumber.trim().length < 4}
+          >
+            {verifyingKyc ? "Verifying Identity..." : "Verify Identity (KYC)"}
+          </button>
+        </form>
+      )}
+    </div>
+  </div>
+)}
+
+ 
                       <button
                         type="submit"
                         className="btn btn-primary w-100 py-2 fw-semibold"
-                        disabled={submitting || !consentAccepted}
+                        disabled={!isKycSatisfied || submitting || !consentAccepted}
+                        
                       >
-                        {submitting ? "Executing Signature..." : "Adopt & Sign Document"}
+                        {!isKycSatisfied
+                          ? "Complete KYC Verification to Sign"
+                          : submitting
+                            ? "Submitting Signature..."
+                            : "Adopt & Sign Document"}
                       </button>
+
                     </form>
+
+                    <hr className="my-3" />
+{!showDeclineBox ? (
+  <button
+    type="button"
+    className="btn btn-outline-danger btn-sm w-100"
+    onClick={() => setShowDeclineBox(true)}
+  >
+    Decline to Sign
+  </button>
+) : (
+  <form onSubmit={handleDeclineSubmit} className="border border-danger rounded p-3 bg-danger-subtle">
+    <label className="form-label small fw-bold text-danger">
+      Reason for Declining (Recorded in Audit Trail) *
+    </label>
+    <textarea
+      rows={3}
+      required
+      minLength={5}
+      className="form-control form-control-sm mb-2"
+      placeholder="Specify clause concerns or reason for declining..."
+      value={declineReason}
+      onChange={(e) => setDeclineReason(e.target.value)}
+    />
+    <div className="d-flex gap-2">
+      <button type="submit" className="btn btn-danger btn-sm flex-grow-1" disabled={declining}>
+        {declining ? "Recording Decline..." : "Confirm Decline"}
+      </button>
+      <button
+        type="button"
+        className="btn btn-outline-secondary btn-sm"
+        onClick={() => setShowDeclineBox(false)}
+      >
+        Cancel
+      </button>
+    </div>
+  </form>
+)}
+
+                    </>
+                    
                   )}
                 </div>
               </div>

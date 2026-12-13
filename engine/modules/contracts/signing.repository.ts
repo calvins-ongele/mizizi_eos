@@ -7,14 +7,15 @@ import { pdfExecutionService, ExecutedFieldRender } from "./services/pdf-executi
 import {
   SaveContractFieldsBatchInput,
   DispatchContractInput,
-  SubmitSignatureInput,
-} from "@/engine/core/validation/contract/schemas/signing.schema";
+  SubmitSignatureInput,DeclineContractInput,
+  VoidContractInput
+} from "@/engine/core/validation/schemas/contract/signing.schema";
 import { toMysqlUtc } from "@/engine/utils/dates";
 import { BaseModel } from "@/engine/lib/db/BaseModel";
+import { contractMailerService } from "./services/contract-mailer.service";
+import { AssuranceLevel, highAssuranceRegistry, requiresCertificate, requiresKyc } from "@/engine/types/high-assurance.types";
 
 const storageService = new ContractStorageService();
-
-
 
 export class ContractSigningRepository extends BaseModel<any> {
   protected table = '';
@@ -42,14 +43,16 @@ export class ContractSigningRepository extends BaseModel<any> {
       const versions = await tx.query<any[]>(
         `SELECT id, document_id, document_stage, page_count
          FROM contract_document_versions
-         WHERE uuid = ? AND contract_id = ? AND organization_uuid = ?`,
-        [input.documentVersionUuid, contract.id, organizationUuid]
+         WHERE 
+         contract_id = ? AND organization_uuid = ? ORDER BY id DESC`,
+        [ /*input.documentVersionUuid, -- uuid = ? AND  */
+          contract.id, organizationUuid]
       );
       if (versions.length === 0) throw new Error("Document version not found");
       const version = versions[0];
       
             console.log("xC".repeat(20));
-            console.log(version);
+            console.log(contract.id);
             console.log("yC".repeat(20));
 
       if (version.document_stage !== "signing") {
@@ -232,6 +235,10 @@ export class ContractSigningRepository extends BaseModel<any> {
         invitations,
       };
     });
+
+
+
+
   }
 
   /**
@@ -360,7 +367,7 @@ export class ContractSigningRepository extends BaseModel<any> {
   async issueSessionOtp(rawToken: string) {
     const tokenHash = sha256Hex(rawToken);
     const rows = await db.query<any[]>(
-      `SELECT css.*, cp.email, cp.full_name
+      `SELECT css.*, cp.email, cp.full_name, css.organization_uuid as organizationUuid
        FROM contract_signing_sessions css
        INNER JOIN contract_participants cp ON cp.id = css.participant_id
        WHERE css.token_hash = ? AND css.status IN ('pending', 'viewed', 'otp_verified')`,
@@ -371,7 +378,8 @@ export class ContractSigningRepository extends BaseModel<any> {
 
     const otpCode = String(crypto.randomInt(100000, 999999));
     const otpHash = sha256Hex(otpCode);
-    const otpExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const expiryMinutes = Number(process.env.OTP_EXPIRY_DURATION||10);
+    const otpExpires = new Date(Date.now() + expiryMinutes * 60 * 1000); // 10 minutes
 
     await db.update(
       "contract_signing_sessions",
@@ -385,10 +393,11 @@ export class ContractSigningRepository extends BaseModel<any> {
     );
 
     return {
-      otpCode, // Returned so controller can send via Resend/PHPMailer
+      otpCode, // Returned so controller can send email
       recipientEmail: session.email,
       recipientName: session.full_name,
-      expiresInMinutes: 10,
+      expiresInMinutes: expiryMinutes,
+      organizationUuid:session.organizationUuid
     };
   }
 
@@ -747,16 +756,17 @@ export class ContractSigningRepository extends BaseModel<any> {
         [ctx.docVer.parent_doc_id]
       );
 
-      await tx.update(
-        "contracts",
-        {
-          execution_status: "completed",
-          lifecycle_status: "active",
-          completed_at_utc: toMysqlUtc(new Date(completedAtIso)),
-        },
-        "id = ?",
-        [ctx.contractId]
-      );
+      // await tx.update(
+      //   "contracts",
+      //   {
+      //     execution_status: "completed",
+      //     lifecycle_status: "active",
+      //     completed_at_utc: toMysqlUtc(new Date(completedAtIso)),
+      //   },
+      //   "id = ?",
+      //   [ctx.contractId]
+      // );
+      await tx.query(`UPDATE contracts SET effective_date = COALESCE(effective_date, CURRENT_DATE()), execution_status = 'completed',lifecycle_status='active',completed_at_utc = ? WHERE id = ?`, [toMysqlUtc(new Date(completedAtIso)), ctx.contractId ]);
 
       await eventLedgerService.appendEvent(tx, {
         contractId: ctx.contractId,
@@ -772,7 +782,381 @@ export class ContractSigningRepository extends BaseModel<any> {
         },
       });
     });
+
+    for (const p of participantRows) {
+      try {
+        await contractMailerService.sendExecutedCopy({
+          orgUuid: ctx.organizationUuid,
+          toEmail: p.email,
+          recipientName: p.full_name,
+          contractTitle: ctx.contractTitle,
+          referenceNumber: ctx.referenceNumber,
+          executedSha256: stored.sha256Hash,
+          pdfFilename: executedFilename,
+          pdfBuffer: executedPdfBuffer,
+        });
+      } catch (mailErr) {
+        console.error(`[ContractMailer] Failed sending executed copy to ${p.email}:`, mailErr);
+      }
+    }
+
   }
+
+  /**
+   * External participant formally declines to sign.
+   * Marks session as 'declined', revokes other open sessions, updates contract to 'declined',
+   * and appends PARTICIPANT_DECLINED to the tamper-evident audit chain.
+   */
+  async declineSession(
+    rawToken: string,
+    input: DeclineContractInput,
+    meta: { ipAddress?: string; userAgent?: string }
+  ) {
+    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+
+    const result = await db.transaction(async (conn) => {
+      const [rows]: any = await conn.query(
+        `SELECT css.*, c.id AS contract_id, c.uuid AS contract_uuid, c.title AS contract_title,
+                c.reference_number, c.execution_status, c.owner_user_id, u.email AS created_by_email
+                cp.full_name, cp.email AS participant_email
+         FROM contract_signing_sessions css
+         JOIN contracts c ON c.id = css.contract_id
+         JOIN contract_participants cp ON cp.id = css.participant_id
+         LEFT JOIN users u ON c.owner_user_id = u.id
+         WHERE css.token_hash = ?
+         FOR UPDATE`,
+        [tokenHash]
+      ); 
+
+      if (!rows || rows.length === 0) {
+        throw new Error("Invalid signing link");
+      }
+      const session = rows[0];
+
+      if (["signed", "declined", "revoked", "expired"].includes(session.status)) {
+        throw new Error(`Cannot decline: this signing session is already ${session.status}`);
+      }
+      if (!["sent", "partially_signed"].includes(session.execution_status)) {
+        throw new Error(`Contract is not active for signing (status: ${session.execution_status})`);
+      }
+
+      const nowUtc = new Date().toISOString().slice(0, 19).replace("T", " ");
+
+      // 1. Mark current session declined
+      await conn.query(
+        `UPDATE contract_signing_sessions
+         SET status = 'declined', declined_at_utc = ?, decline_reason = ?
+         WHERE id = ?`,
+        [nowUtc, input.reason, session.id]
+      );
+
+      // 2. Revoke all remaining pending/viewed sessions for this contract
+      await conn.query(
+        `UPDATE contract_signing_sessions
+         SET status = 'revoked'
+         WHERE contract_id = ? AND id <> ? AND status IN ('pending', 'viewed', 'otp_verified')`,
+        [session.contract_id, session.id]
+      );
+
+      // 3. Transition contract execution_status -> 'declined'
+      await conn.query(
+        `UPDATE contracts
+         SET execution_status = 'declined'
+         WHERE id = ?`,
+        [session.contract_id]
+      );
+
+      // 4. Append cryptographic audit event
+      await eventLedgerService.appendEvent(conn, {
+        contractId: session.contract_id,
+        organizationUuid: session.organization_uuid,
+        eventType: "PARTICIPANT_DECLINED",
+        actorType: "external_signer",
+        actorId: String(session.participant_id),
+        actorLabel: `${session.full_name} <${session.participant_email}>`,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        metadata: {
+          sessionUuid: session.uuid,
+          participantId: session.participant_id,
+          reason: input.reason,
+        },
+      });
+
+      return {
+        organizationUuid: session.organization_uuid,
+        contractUuid: session.contract_uuid,
+        contractTitle: session.contract_title,
+        referenceNumber: session.reference_number,
+        createdByEmail: session.created_by_email,
+        declinedByName: session.full_name,
+        declinedByEmail: session.participant_email,
+        reason: input.reason,
+      };
+    });
+
+    // Notify contract creator outside the DB transaction
+    if (result.createdByEmail) {
+      try {
+        await contractMailerService.sendDeclinedNotice({
+          orgUuid: result.organizationUuid,
+          toEmail: result.createdByEmail,
+          contractTitle: result.contractTitle,
+          referenceNumber: result.referenceNumber,
+          declinedByName: result.declinedByName,
+          declinedByEmail: result.declinedByEmail,
+          reason: result.reason,
+        });
+      } catch (err) {
+        console.error("[ContractMailer] Failed to send decline notification:", err);
+      }
+    }
+
+    return {
+      declined: true,
+      referenceNumber: result.referenceNumber,
+      status: "declined",
+    };
+  }
+
+  /**
+   * Internal workspace owner voids/cancels a contract before final completion.
+   * Revokes all open signing sessions and logs CONTRACT_VOIDED to the audit chain.
+   */
+  async voidContract(
+    contractUuid: string,
+    organizationUuid: string,
+    actor: { userId: string; userLabel: string; ipAddress?: string; userAgent?: string },
+    input: VoidContractInput
+  ) {
+    const result = await db.transaction(async (conn) => {
+      const [cRows]: any = await conn.query(
+        `SELECT id, uuid, title, reference_number, execution_status
+         FROM contracts
+         WHERE uuid = ? AND organization_uuid = ?
+         FOR UPDATE`,
+        [contractUuid, organizationUuid]
+      );
+      if (!cRows || cRows.length === 0) {
+        throw new Error("Contract not found");
+      }
+      const contract = cRows[0];
+
+      if (["completed", "voided", "declined"].includes(contract.execution_status)) {
+        throw new Error(`Cannot void a contract that is already ${contract.execution_status}`);
+      }
+
+      // Fetch participants with open sessions so we can notify them
+      const [openSessions]: any = await conn.query(
+        `SELECT css.id, cp.full_name, cp.email
+         FROM contract_signing_sessions css
+         JOIN contract_participants cp ON cp.id = css.participant_id
+         WHERE css.contract_id = ? AND css.status IN ('pending', 'viewed', 'otp_verified')`,
+        [contract.id]
+      );
+
+      await conn.query(
+        `UPDATE contract_signing_sessions
+         SET status = 'revoked'
+         WHERE contract_id = ? AND status IN ('pending', 'viewed', 'otp_verified')`,
+        [contract.id]
+      );
+
+      await conn.query(
+        `UPDATE contracts
+         SET execution_status = 'voided'
+         WHERE id = ?`,
+        [contract.id]
+      );
+
+      await eventLedgerService.appendEvent(conn, {
+        contractId: contract.id,
+        organizationUuid,
+        eventType: "CONTRACT_VOIDED",
+        actorType: "workspace_user",
+        actorId: actor.userId,
+        actorLabel: actor.userLabel,
+        ipAddress: actor.ipAddress,
+        userAgent: actor.userAgent,
+        metadata: {
+          previousStatus: contract.execution_status,
+          revokedSessionCount: openSessions.length,
+          reason: input.reason,
+        },
+      });
+
+      return {
+        contractTitle: contract.title,
+        referenceNumber: contract.reference_number,
+        recipients: openSessions as Array<{ full_name: string; email: string }>,
+      };
+    });
+
+    for (const r of result.recipients) {
+      try {
+        await contractMailerService.sendVoidedNotice({
+          orgUuid: organizationUuid,
+          toEmail: r.email,
+          recipientName: r.full_name,
+          contractTitle: result.contractTitle,
+          referenceNumber: result.referenceNumber,
+          reason: input.reason,
+        });
+      } catch (err) {
+        console.error(`[ContractMailer] Failed to notify ${r.email} of voided contract:`, err);
+      }
+    }
+
+    return {
+      voided: true,
+      referenceNumber: result.referenceNumber,
+      notifiedRecipients: result.recipients.length,
+    };
+  }
+
+  async updateContractAssurance(
+    contractUuid: string,
+    organizationUuid: string,
+    actor: { userId: string; userLabel: string; ipAddress?: string; userAgent?: string },
+    input: { assuranceLevel: AssuranceLevel; kycProvider?: string | null; certProvider?: string | null }
+  ) {
+    return db.transaction(async (conn) => {
+      const [rows]: any = await conn.query(
+        `SELECT id, execution_status FROM contracts WHERE uuid = ? AND organization_uuid = ? FOR UPDATE`,
+        [contractUuid, organizationUuid]
+      );
+      if (!rows || rows.length === 0) throw new Error("Contract not found");
+      const c = rows[0];
+
+      if (!["draft", "ready"].includes(c.execution_status)) {
+        throw new Error(`Cannot change assurance level while contract is ${c.execution_status}`);
+      }
+
+      const kycProv = requiresKyc(input.assuranceLevel) ? input.kycProvider || "sandbox" : null;
+      const certProv = requiresCertificate(input.assuranceLevel) ? input.certProvider || "sandbox" : null;
+
+      await conn.query(
+        `UPDATE contracts
+         SET assurance_level = ?, kyc_provider = ?, cert_provider = ?
+         WHERE id = ?`,
+        [input.assuranceLevel, kycProv, certProv, c.id]
+      );
+
+      await eventLedgerService.appendEvent(conn, {
+        contractId: c.id,
+        organizationUuid,
+        eventType: "CONTRACT_ASSURANCE_UPDATED",
+        actorType: "workspace_user",
+        actorId: actor.userId,
+        actorLabel: actor.userLabel,
+        ipAddress: actor.ipAddress,
+        userAgent: actor.userAgent,
+        metadata: {
+          assuranceLevel: input.assuranceLevel,
+          kycProvider: kycProv,
+          certProvider: certProv,
+        },
+      });
+
+      return { assuranceLevel: input.assuranceLevel, kycProvider: kycProv, certProvider: certProv };
+    });
+  }
+
+  async verifySessionKyc(
+    rawToken: string,
+    input: { documentType: "national_id" | "passport" | "drivers_license"; documentNumber: string },
+    meta: { ipAddress?: string; userAgent?: string; originUrl: string }
+  ) {
+    const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+
+    const [rows]: any = await db.query(
+      `SELECT css.*, c.id AS contract_id, c.uuid AS contract_uuid, c.assurance_level, c.kyc_provider,
+              cp.full_name, cp.email AS participant_email
+       FROM contract_signing_sessions css
+       JOIN contracts c ON c.id = css.contract_id
+       JOIN contract_participants cp ON cp.id = css.participant_id
+       WHERE css.token_hash = ?`,
+      [tokenHash]
+    );
+    if (!rows || rows.length === 0) throw new Error("Invalid signing link");
+    const session = rows[0];
+
+    if (!requiresKyc(session.assurance_level)) {
+      return { kycStatus: "not_required" };
+    }
+    if (session.kyc_status === "verified") {
+      return {
+        kycStatus: "verified",
+        kycReference: session.kyc_reference,
+        verifiedAtUtc: session.kyc_verified_at_utc,
+      };
+    }
+
+    const adapter = highAssuranceRegistry.getKycProvider(session.kyc_provider);
+    const providerRes = await adapter.initiateVerification({
+      organizationUuid: session.organization_uuid,
+      contractUuid: session.contract_uuid,
+      sessionUuid: session.uuid,
+      participant: {
+        id: session.participant_id,
+        fullName: session.full_name,
+        email: session.participant_email,
+      },
+      documentType: input.documentType,
+      documentNumber: input.documentNumber,
+      returnUrl: `${meta.originUrl}/sign/${rawToken}`,
+    });
+
+    await db.transaction(async (conn) => {
+      await conn.query(
+        `UPDATE contract_signing_sessions
+         SET kyc_status = ?, kyc_provider = ?, kyc_reference = ?, kyc_verified_at_utc = ?
+         WHERE id = ?`,
+        [
+          providerRes.status,
+          adapter.providerKey,
+          providerRes.externalReference,
+          providerRes.verifiedAtUtc || null,
+          session.id,
+        ]
+      );
+
+      await eventLedgerService.appendEvent(conn, {
+        contractId: session.contract_id,
+        organizationUuid: session.organization_uuid,
+        eventType: "HIGH_ASSURANCE_KYC_VERIFIED",
+        actorType: "external_signer",
+        actorId: String(session.participant_id),
+        actorLabel: `${session.full_name} <${session.participant_email}>`,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        metadata: {
+          provider: adapter.providerKey,
+          externalReference: providerRes.externalReference,
+          status: providerRes.status,
+          ...(providerRes.metadata || {}),
+        },
+      });
+    });
+
+    return {
+      kycStatus: providerRes.status,
+      kycReference: providerRes.externalReference,
+      verificationUrl: providerRes.verificationUrl || null,
+      verifiedAtUtc: providerRes.verifiedAtUtc || null,
+    };
+  }
+
+
+
+
+
+
+
+
+
+
+  //class
 }
 
 export const contractSigningRepository = new ContractSigningRepository();

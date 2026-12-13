@@ -5,7 +5,7 @@ import {
   CreateContractSchema,
   AddContractPartySchema,
   AddContractParticipantSchema,
-} from "@/engine/core/validation/contract/schemas/core.schema";
+} from "@/engine/core/validation/schemas/contract/core.schema";
 
 function extractRequestMeta(req: Request) {
   const forwardedFor = req.headers.get("x-forwarded-for");

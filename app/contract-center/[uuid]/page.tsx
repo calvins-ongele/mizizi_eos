@@ -7,6 +7,8 @@ import { contractsApi } from "@/engine/types/contracts.client";
 import Loading from "@/app/components/Loading";
 import Swal from "sweetalert2";
 import FieldPlacementStudio from "@/app/components/contracts/FieldPlacementStudio";
+import ContractLifecyclePanel from "@/app/components/contracts/ContractLifecyclePanel";
+import StickyFeedbackBanner from "@/app/components/ui/StickyFeedbackBanner";
 
 const ALL_ROLES = [
   "initiator",
@@ -20,7 +22,7 @@ const ALL_ROLES = [
   "recipient",
 ] as const;
 
-type WorkspaceTab = "parties" | "document" | "fields" | "audit";
+type WorkspaceTab = "parties" | "document" | "fields" | "audit" | "lifecyle";
 
 export default function ContractWorkspacePage() {
   const { uuid } = useParams<{ uuid: string }>();
@@ -59,6 +61,10 @@ export default function ContractWorkspacePage() {
   const [templateValues, setTemplateValues] = useState<Record<string, any>>({});
   const [loadingTemplateFields, setLoadingTemplateFields] = useState(false);
   const [submittingDoc, setSubmittingDoc] = useState(false);
+  const [isSubmittingParty, setIsSubmittingParty] = useState<boolean>(false);
+  const [isSubmittingParticipant, setIsSubmittingParticipant] = useState<boolean>(false);
+  const [isFreezing, setIsFreezing] = useState<boolean>(false);
+  const NavsFontSize = 12;
 
   // Fallback cache in case active_version_uuid isn't hydrated on the document summary object
   const [frozenMeta, setFrozenMeta] = useState<{
@@ -128,8 +134,9 @@ export default function ContractWorkspacePage() {
   };
 
   const handleAddParty = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault(); 
     setBanner(null);
+    setIsSubmittingParty(true);
     try {
       await contractsApi.addParty(uuid, {
         partyType: partyForm.partyType,
@@ -149,12 +156,15 @@ export default function ContractWorkspacePage() {
       await refresh();
     } catch (err: any) {
       setBanner({ type: "danger", text: err.message });
+    } finally {
+      setIsSubmittingParty(false);
     }
   };
 
   const handleAddParticipant = async (e: React.FormEvent) => {
     e.preventDefault();
     setBanner(null);
+    setIsSubmittingParticipant(true);
     try {
       await contractsApi.addParticipant(uuid, {
         partyId: partForm.partyId ? Number(partForm.partyId) : null,
@@ -182,6 +192,8 @@ export default function ContractWorkspacePage() {
       await refresh();
     } catch (err: any) {
       setBanner({ type: "danger", text: err.message });
+    } finally {
+      setIsSubmittingParticipant(false);
     }
   };
 
@@ -232,6 +244,37 @@ export default function ContractWorkspacePage() {
     }
   };
 
+  const handleVoidContract = async () => {
+  const { value: reason, isConfirmed } = await Swal.fire({
+    title: "Void This Contract?",
+    input: "textarea",
+    inputLabel: "Reason for voiding (recorded in cryptographic audit log & sent to recipients)",
+    inputPlaceholder: "e.g., Superseded by revised agreement terms...",
+    icon: "warning",
+    showCancelButton: true,
+    confirmButtonColor: "#dc3545",
+    confirmButtonText: "Yes, Void Contract",
+    inputValidator: (val) => (!val || val.trim().length < 5 ? "Enter at least 5 characters" : null),
+  });
+
+  if (!isConfirmed || !reason) return;
+
+  try {
+    const res = await fetch(`/api/contracts/${uuid}/void`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: reason.trim() }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || "Failed to void contract");
+
+    setBanner({ type: "success", text: "Contract voided and all active signing links revoked." });
+    await refresh();
+  } catch (err: any) {
+    setBanner({ type: "danger", text: err.message });
+  }
+};
+
   const handleFreeze = async (docUuid: string) => {
     const confirmFreeze = await Swal.fire({
       text: "Freeze this working PDF into an immutable signing document? It can no longer be edited.",
@@ -244,6 +287,7 @@ export default function ContractWorkspacePage() {
     if (!confirmFreeze.isConfirmed) return;
 
     setBanner(null);
+    setIsFreezing(true);
     try {
       const res = await contractsApi.freezeDocument(uuid, docUuid);
       setFrozenMeta({
@@ -258,6 +302,8 @@ export default function ContractWorkspacePage() {
       setActiveTab("fields");
     } catch (err: any) {
       setBanner({ type: "danger", text: err.message });
+    } finally {
+      setIsFreezing(false);
     }
   };
 
@@ -327,7 +373,7 @@ export default function ContractWorkspacePage() {
             <button
               type="button"
               onClick={() => handleFreeze(primaryDoc.uuid)}
-              className="btn btn-success"
+              className="btn btn-success" disabled={isFreezing}
             >
               Freeze Document for Signing
             </button>
@@ -337,7 +383,7 @@ export default function ContractWorkspacePage() {
               href={contractsApi.getPdfStreamUrl(primaryDoc.uuid)}
               target="_blank"
               rel="noreferrer"
-              className="btn btn-dark"
+              className="btn btn-primary"
             >
               Download Executed PDF + Certificate
             </a>
@@ -345,17 +391,21 @@ export default function ContractWorkspacePage() {
         </div>
       </div>
 
-      {banner && <div className={`alert alert-${banner.type}`}>{banner.text}</div>}
+      {banner &&   
+      <StickyFeedbackBanner banner={{type:'danger', text: banner.text.toString()}} onDismiss={function (): void { setBanner(null)} } />
+      }
+     
 
       {/* Navigation Tabs */}
-      <ul className="nav nav-tabs mb-4">
+      <ul className="nav nav-tabs mb-4"  >
         <li className="nav-item">
           <button
             type="button"
             onClick={() => setActiveTab("parties")}
             className={`nav-link ${activeTab === "parties" ? "active fw-semibold" : ""}`}
+            style={{fontSize:NavsFontSize}}
           >
-            1. Parties & Actors ({contract.participants.length})
+            Parties & Actors ({contract.participants.length})
           </button>
         </li>
         <li className="nav-item">
@@ -363,8 +413,9 @@ export default function ContractWorkspacePage() {
             type="button"
             onClick={() => setActiveTab("document")}
             className={`nav-link ${activeTab === "document" ? "active fw-semibold" : ""}`}
+            style={{fontSize:NavsFontSize}}
           >
-            2. Document & Preview ({readyDocs.length})
+            Document & Preview ({readyDocs.length})
           </button>
         </li>
         <li className="nav-item">
@@ -372,8 +423,9 @@ export default function ContractWorkspacePage() {
             type="button"
             onClick={() => setActiveTab("fields")}
             className={`nav-link ${activeTab === "fields" ? "active fw-semibold" : ""}`}
+            style={{fontSize:NavsFontSize}}
           >
-            3. Fields & Dispatch
+            Fields & Dispatch
             {isFrozenOrBeyond && <span className="badge bg-success ms-2">Ready</span>}
           </button>
         </li>
@@ -382,8 +434,19 @@ export default function ContractWorkspacePage() {
             type="button"
             onClick={() => setActiveTab("audit")}
             className={`nav-link ${activeTab === "audit" ? "active fw-semibold" : ""}`}
+            style={{fontSize:NavsFontSize}}
           >
-            4. Cryptographic Audit Ledger ({contract.events.length})
+            Cryptographic Audit Ledger ({contract.events.length})
+          </button>
+        </li>
+        <li className="nav-item">
+          <button
+            type="button"
+            onClick={() => setActiveTab("lifecyle")}
+            className={`nav-link ${activeTab === "lifecyle" ? "active fw-semibold" : ""}`}
+            style={{fontSize:NavsFontSize}}
+          >
+            Lifecycle & Renewals ({contract.events.length})
           </button>
         </li>
       </ul>
@@ -405,7 +468,7 @@ export default function ContractWorkspacePage() {
                 onClick={() => setActiveTab("document")}
                 className="btn btn-primary btn-sm text-nowrap"
               >
-                Continue to Document & Preview →
+                Continue to Document & Preview <i className="bi bi-arrow-right"></i>
               </button>
             </div>
           )}
@@ -435,7 +498,7 @@ export default function ContractWorkspacePage() {
                             </div>
                           </div>
                           {p.is_initiating_party === 1 ? (
-                            <span className="badge bg-dark">Initiating Party</span>
+                            <span className="badge bg-primary-subtle">Initiating Party</span>
                           ) : (
                             <span className="badge bg-secondary-subtle text-secondary-emphasis">
                               Counterparty / Receiving
@@ -469,10 +532,10 @@ export default function ContractWorkspacePage() {
                             required
                             className="form-control form-control-sm"
                             placeholder="Legal Name *"
-                            value={partyForm.legalName}
-                            onChange={(e) =>
+                            value={partyForm.legalName || contract.title}
+                            onChange={(e) => { 
                               setPartyForm({ ...partyForm, legalName: e.target.value })
-                            }
+                            }}
                           />
                         </div>
                       </div>
@@ -511,8 +574,8 @@ export default function ContractWorkspacePage() {
                           Initiating Party (leave unchecked for Counterparty / Receiving Party)
                         </label>
                       </div>
-                      <button type="submit" className="btn btn-primary btn-sm w-100">
-                        + Add Party
+                      <button type="submit" disabled={isSubmittingParty} className="btn btn-primary btn-sm w-100">
+                        {`${isSubmittingParty?'Submitting...':'+ Add Party'}`}
                       </button>
                     </form>
                   )}
@@ -687,9 +750,9 @@ export default function ContractWorkspacePage() {
                           })}
                         </div>
                       </div>
-                      <button type="submit" className="btn btn-primary btn-sm w-100">
-                        + Add Participant
-                      </button>
+                      <button type="submit" disabled={isSubmittingParticipant} className="btn btn-primary btn-sm w-100">
+                        {`${isSubmittingParticipant?'Submitting...':'+ Add Participant'}`}
+                      </button> 
                     </form>
                   )}
                 </div>
@@ -714,17 +777,17 @@ export default function ContractWorkspacePage() {
                       type="button"
                       onClick={() => setDocMode("upload")}
                       className={`btn btn-sm ${
-                        docMode === "upload" ? "btn-primary" : "btn-outline-secondary"
-                      }`}
+                        docMode === "upload" ? "btn-outline-primary" : "btn-outline-secondary"
+                      }`} style={{fontSize:12}}
                     >
-                      Upload PDF / DOCX
+                      Upload PDF/DOCX
                     </button>
                     <button
                       type="button"
                       onClick={() => setDocMode("template")}
                       className={`btn btn-sm ${
-                        docMode === "template" ? "btn-primary" : "btn-outline-secondary"
-                      }`}
+                        docMode === "template" ? "btn-outline-primary" : "btn-outline-secondary"
+                      }`} style={{fontSize:13}}
                     >
                       From Template
                     </button>
@@ -886,8 +949,9 @@ export default function ContractWorkspacePage() {
                           type="button"
                           onClick={() => handleFreeze(primaryDoc.uuid)}
                           className="btn btn-success btn-sm"
+                          disabled={isFreezing}
                         >
-                          Freeze & Proceed to Fields →
+                          Freeze & Proceed <i className="bi bi-arrow-right"></i>
                         </button>
                       )}
                     </div>
@@ -928,6 +992,7 @@ export default function ContractWorkspacePage() {
                 type="button"
                 onClick={() => handleFreeze(primaryDoc.uuid)}
                 className="btn btn-success btn-sm text-nowrap"
+                disabled={isFreezing}
               >
                 Freeze Document Now
               </button>
@@ -975,8 +1040,9 @@ export default function ContractWorkspacePage() {
               >
                 <div className="fw-bold">
                   {chainVerification.valid
-                    ? "✓ Cryptographic Audit Chain Valid"
-                    : `✕ Integrity Verification Failed (Event #${chainVerification.brokenAtSequence})`}
+                    ? <span><i className="bi bi-check2-square"></i> Cryptographic Audit Chain Valid</span>
+                    : <span><i className="bi bi-x-lg"></i>{`Integrity Verification Failed (Event #${chainVerification.brokenAtSequence})`}</span>
+                    }
                 </div>
                 {chainVerification.reason && <div className="mt-1">{chainVerification.reason}</div>}
               </div>
@@ -1008,6 +1074,9 @@ export default function ContractWorkspacePage() {
             </div>
           </div>
         </div>
+      )}
+      {activeTab === "lifecyle" && (
+        <ContractLifecyclePanel contract={contract} onUpdated={refresh } />
       )}
     </div>
   );

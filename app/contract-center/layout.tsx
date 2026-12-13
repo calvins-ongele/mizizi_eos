@@ -3,6 +3,14 @@ import { getCurrentUser } from "../lib/getCurrentUser";
 import { Navbar } from "../dashboard/components/DashboardNav";
 import { getCompany } from "../lib/getCompany";
 import { getSuspendedOrders } from "../lib/getOrders";
+import OverlayScrollbarsInit from "@/app/components/customscrollbar";
+import { 
+  BootstrapBundle, 
+  CustomMin, 
+  JqueryMin, 
+  MomentMin, 
+} from "@/app/components/JsClients";
+
 
 const comp = await getCompany();
 export const metadata = {
@@ -52,6 +60,12 @@ export default async function DashboardLayout({ children, }: { children: React.R
         {/* <!-- Main container ends --> */}
       </div>
       {/* <!-- Page wrapper ends --> */}
+      
+                  <JqueryMin />
+                  <BootstrapBundle />
+                  <MomentMin />
+                  <OverlayScrollbarsInit /> 
+                  <CustomMin />
     </section>
   );
 }

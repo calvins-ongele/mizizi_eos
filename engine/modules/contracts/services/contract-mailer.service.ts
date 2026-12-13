@@ -122,6 +122,147 @@ export class ContractMailerService extends BaseModel<any> {
       ],
     });
   }
+   /**
+   * 4. Notify contract creator/sender when a participant declines to sign
+   */
+  async sendDeclinedNotice(params: {
+    orgUuid: string;
+    toEmail: string;
+    contractTitle: string;
+    referenceNumber: string;
+    declinedByName: string;
+    declinedByEmail: string;
+    reason: string;
+  }) {
+    const mailBody = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;">
+        <h2 style="color:#b91c1c;">Contract Signing Declined</h2>
+        <p style="color:#64748b;font-size:13px;margin-top:0;">Ref: ${params.referenceNumber}</p>
+        <p><strong>${params.declinedByName}</strong> (${params.declinedByEmail}) has declined to sign <strong>${params.contractTitle}</strong>.</p>
+        <div style="background:#fef2f2;border-left:4px solid #dc2626;padding:12px;margin:16px 0;font-size:14px;color:#7f1d1d;">
+          <strong>Stated Reason:</strong><br/>${params.reason.replace(/</g, "&lt;")}
+        </div>
+        <p style="font-size:13px;color:#475569;">Execution has been halted and remaining open signing links have been revoked.</p>
+      </div>
+    `;
+
+    await this.SendMail({
+      orgUuid: params.orgUuid,
+      to: params.toEmail,
+      subject: `Declined: "${params.contractTitle}" (${params.referenceNumber})`,
+      mailBody,
+    });
+  }
+  /**
+   * 5. Notify participants when an in-flight contract is voided/cancelled
+   */
+  async sendVoidedNotice(params: {
+    orgUuid: string;
+    toEmail: string;
+    recipientName: string;
+    contractTitle: string;
+    referenceNumber: string;
+    reason: string;
+  }) {
+    const mailBody = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;">
+        <h2 style="color:#b45309;">Contract Request Cancelled (Voided)</h2>
+        <p style="color:#64748b;font-size:13px;margin-top:0;">Ref: ${params.referenceNumber}</p>
+        <p>Hello <strong>${params.recipientName}</strong>,</p>
+        <p>The signing request for <strong>${params.contractTitle}</strong> has been voided by the sender and is no longer valid.</p>
+        <div style="background:#fffbeb;border-left:4px solid #d97706;padding:12px;margin:16px 0;font-size:14px;color:#78350f;">
+          <strong>Reason:</strong><br/>${params.reason.replace(/</g, "&lt;")}
+        </div>
+      </div>
+    `;
+
+    await this.SendMail({
+      orgUuid: params.orgUuid,
+      to: params.toEmail,
+      subject: `Voided: "${params.contractTitle}" (${params.referenceNumber})`,
+      mailBody,
+    });
+  }
+
+
+    async sendSigningReminder(params: {
+    orgUuid: string;
+    toEmail: string;
+    recipientName: string;
+    contractTitle: string;
+    referenceNumber: string;
+    signingUrl:string;
+    expiryDate?: string;
+  }) {
+    const mailBody = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;">
+        <h2 style="color:#b45309;">Signing Contract Reminder</h2>
+        <p style="color:#64748b;font-size:13px;margin-top:0;">Ref: ${params.referenceNumber}</p>
+        <p>Hello <strong>${params.recipientName}</strong>,</p>
+        <p>The signing request for <strong>${params.contractTitle}</strong> was requested and still remains unsigned.</p>
+        <div style="background:#fffbeb;border-left:4px solid #d97706;padding:12px;margin:16px 0;font-size:14px;color:#78350f;">
+          <strong>Kindly sign by:</strong><br/>${params.expiryDate}
+        </div>
+        <div>
+          <a href="${params.signingUrl}" style="padding:6px;background:#6ea8fe;color:white;border-radius:3px" >Sign Now</a>
+          <p>Or Copy the link below to your browser</p>
+          <p>${params.signingUrl}</P
+        </div>
+      </div>
+    `;
+
+    await this.SendMail({
+      orgUuid: params.orgUuid,
+      to: params.toEmail,
+      subject: `Reminder: "${params.contractTitle}" (${params.referenceNumber})`,
+      mailBody,
+    });
+  }
+
+  
+    async sendExpiryNotice(params: {
+    orgUuid: string;
+    toEmail: string;
+    ownerName: string; 
+    contractTitle: string;
+    referenceNumber: string;
+    lifecycleStatus:string; 
+    expiryDate: string;
+    contractUrl: string;
+  }) {
+    const mailBody = `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;">
+        <h2 style="color:#b45309;">Signing Contract Reminder</h2>
+        <p style="color:#64748b;font-size:13px;margin-top:0;">Ref: ${params.referenceNumber}</p>
+        <p>Hello <strong>${params.ownerName}</strong>,</p>
+        <p>The contract <strong>${params.contractTitle}</strong> with status <strong${params.lifecycleStatus}</strong> is requiring your attention.</p>
+        <div style="background:#fffbeb;border-left:4px solid #d97706;padding:12px;margin:16px 0;font-size:14px;color:#78350f;">
+          <strong>Kindly review by:</strong><br/>${params.expiryDate}
+        </div>
+        <div>
+          <a href="${params.contractUrl}" style="padding:6px;background:#6ea8fe;color:white;border-radius:3px" >Review Now</a>
+          <p>Or Copy the link below to your browser</p>
+          <p>${params.contractUrl}</P
+        </div>
+      </div>
+    `;
+
+    await this.SendMail({
+      orgUuid: params.orgUuid,
+      to: params.toEmail,
+      subject: `Reminder: "${params.contractTitle}" (${params.referenceNumber})`,
+      mailBody,
+    });
+  }
+
+  
+
+
+
+
+
+
+  //
 }
 
 export const contractMailerService = new ContractMailerService();

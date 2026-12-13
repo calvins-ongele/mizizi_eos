@@ -299,9 +299,14 @@ export default function FieldPlacementStudio({
           </div>
         )}
 
-        {executionStatus !== "ready" && executionStatus !== "sent" && (
+        {executionStatus !== "ready" && executionStatus !== "sent" && executionStatus !== 'completed' && (
           <div className="alert alert-warning py-2 small">
             Freeze the document version in <strong>Document & Preview</strong> first before dispatching for signatures.
+          </div>
+        )}
+        {  executionStatus === 'completed' && (
+          <div className="alert alert-success py-2 small">
+            This document has been marked fully completed and ready.
           </div>
         )}
 

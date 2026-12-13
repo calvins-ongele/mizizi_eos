@@ -6,7 +6,7 @@ import {
   CreateContractInput,
   AddContractPartyInput,
   AddContractParticipantInput,
-} from "@/engine/core/validation/contract/schemas/core.schema";
+} from "@/engine/core/validation/schemas/contract/core.schema";
 
 export interface ActorContext {
   userId: number;

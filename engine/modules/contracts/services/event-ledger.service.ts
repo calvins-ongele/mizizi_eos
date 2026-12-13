@@ -6,7 +6,7 @@ import { formatUtcTimestamp } from "@/engine/utils/dates"
 export interface AppendEventInput {
   contractId: number;
   organizationUuid: string;
-  actorType: "system_user" | "external_participant" | "system_worker" | "public_verifier";
+  actorType: "external_signer" | "workspace_user" | "system_user" | "external_participant" | "system_worker" | "public_verifier";
   actorId?: string | null;
   actorLabel: string;
   eventType: string;
@@ -101,14 +101,14 @@ class EventLedgerService {
     input: {
       contractId: number;
       organizationUuid: string;
-      actorType: "system_user" | "user" | "participant" | "system_worker" | "webhook";
+      actorType: "external_signer" | "workspace_user" | "system_user" | "user" | "participant" | "system_worker" | "webhook";
       actorId?: string | null;
       actorLabel: string;
       eventType: string;
       documentVersionId?: number | null;
       metadata?: Record<string, unknown> | null;
       ipAddress?: string | null;
-      userAgent?: string | null;
+      userAgent?: string | null;  
     }
   ) {
     // Lock latest event row for strict monotonic sequence_number
