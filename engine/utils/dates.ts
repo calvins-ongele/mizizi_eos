@@ -97,6 +97,12 @@ export function filterDates(filterPeriod:string, customFrom?:string, customTo?:s
       startDate.setHours(0, 0, 0, 0);
       endDate.setHours(23, 59, 59, 999);
       break;
+    case 'yesterday':
+      startDate.setDate(startDate.getDate() - 1);
+      startDate.setHours(0, 0, 0, 0);
+      endDate.setDate(endDate.getDate() - 1);
+      endDate.setHours(23, 59, 59, 999);
+      break;
     case '7days':
       startDate.setDate(now.getDate() - 7);
       break;

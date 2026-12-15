@@ -17,3 +17,7 @@ APP_URL=https://your-domain.com
 
 32:e7:f6:c9:04:a0
 34:cf:f6:ee:10:ab this
+/=========================================================/
+More
+1. ClickUp;an all-in-one work and project management platform that combines tasks, docs, chat, whiteboards, goals, time tracking, and AI tools in one workspace.
+/=========================================================/

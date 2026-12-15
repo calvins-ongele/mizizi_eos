@@ -137,6 +137,7 @@ export default function SalesPage() {
                           <select className="form-select" id="dateFilter" aria-label="Filter by date range" onChange={(e) => setDateFilter(e.target.value)} defaultValue={dateFilter} >
                             <option hidden >Date</option>
                             <option value="today">Today</option>
+                            <option value="yesterday">Yesterday</option>
                             <option value="last_7_days">Last 7 days</option>
                             <option value="last_30_days">Last 30 days</option>
                             <option value="last_90_days">Last 90 days</option> 

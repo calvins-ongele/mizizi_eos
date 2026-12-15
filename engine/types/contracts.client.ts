@@ -2,11 +2,11 @@ import {
   CreateContractInput,
   AddContractPartyInput,
   AddContractParticipantInput,
-} from "@/engine/core/validation/schemas/contract/schemas/core.schema";
+} from "@/engine/core/validation/schemas/contract/core.schema";
 import {
   CreateTemplateInput,
   GenerateFromTemplateInput,
-} from "@/engine/core/validation/schemas/contract/schemas/documents.schema";
+} from "@/engine/core/validation/schemas/contract/documents.schema";
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {

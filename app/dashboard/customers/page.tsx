@@ -243,10 +243,7 @@ export default function CustomersPage() {
     );
 }
  
-
-
-
- function UserGrowthPage() {
+function UserGrowthPage() {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MAU_VALUES = [4200, 4800, 5100, 5600, 6200, 6800, 7400, 8100, 8500, 8700, 8800, 9000];
@@ -267,7 +264,7 @@ const MAU_VALUES = [4200, 4800, 5100, 5600, 6200, 6800, 7400, 8100, 8500, 8700, 
   const polylineStr = points.map((p) => `${p.x},${p.y}`).join(' ');
 
   return (
-    <div className="container-fluid p-4 min-vh-100">
+    <div className="container-fluid p-2 card mb-2  ">
       <div className="app-card p-4">
         <div className="mb-4">
           <h1 className="h4 fw-bold mb-1">User Growth</h1>
